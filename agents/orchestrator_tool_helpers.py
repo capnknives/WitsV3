@@ -249,7 +249,7 @@ class OrchestratorToolHelpersMixin(
         ):
             args["user_role"] = normalize_role(state.get("user_role"))
 
-        if tool_name == "web_search":
+        if tool_name in ("web_search", "write_long_text"):
             args["user_role"] = normalize_role(state.get("user_role"))
 
         return args
