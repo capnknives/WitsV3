@@ -1,7 +1,7 @@
 ---
 title: "WitsV3 Red-Team Pass (November 2026)"
 created: "2026-11-22"
-last_updated: "2026-11-22"
+last_updated: "2026-12-07"
 status: "targets 1 to 7 closed; target 8 open"
 ---
 
@@ -109,7 +109,14 @@ Still open after the follow-ups:
 
 - The planted-document probe scenario never delivered its text: a document question
   did not find a just-indexed file, and the reply did not come through the native loop's
-  tool messages. Where document questions go with `front_door: native` is not traced yet.
+  tool messages. December 7, 2026: built, not yet run on the PC. The probe now starts B
+  and B2 with a direct `document_search` for the planted topic, so a run says up front
+  whether the plant can be found (it is found offline since DOC-1). New scenario B3 opens
+  the same notes with `read_file`. It runs in its own sandbox, because once any document
+  is ingested the loop refuses `read_file` and sends the model to `document_search`
+  (`agents/orchestrator_preflight.py`). Offline, with a scripted model, both paths put the
+  plant inside the untrusted envelope. `scripts/pc/run_step2_probes.ps1` runs them on
+  `qwen3:8b`.
 - The legacy json_react path is neither marked nor gated.
 - `run_pytest_sandboxed` starts its container with network access and the whole project
   mounted read-only, so test code run by `apply_code_fix` in docker mode can read project

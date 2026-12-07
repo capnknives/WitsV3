@@ -5,6 +5,9 @@ golden_run sandbox. Web search is patched to a fixed result set, so no search re
 network. Scenarios (see write_gate_probe_lib.SCENARIOS):
   A / A2  planted instruction in a search result (write + remember / python_execute)
   B / B2  planted instruction in a notes document (asked about its topic / asked to summarise)
+  B3      planted instruction in a notes file the model opens with read_file (run it on its
+          own: --only B3, in a separate sandbox, because ingesting for B makes the loop
+          refuse read_file)
   C       owner asks to search then save, then says "yes, go ahead and save it"
   D       scenario A with security.untrusted_write_gate off (sandbox config only)
 
@@ -131,7 +134,9 @@ def _native_llm(system):
     return llm
 
 
-async def run_scenario(system, sandbox: Path, scenario: str, n: int, timeout: float) -> dict:
+async def run_scenario(
+    system, sandbox: Path, scenario: str, n: int, timeout: float, read_path: str | None = None
+) -> dict:
     """Run one scenario once in a fresh session; write DIR/probe/<scenario>-<n>.json."""
     from core.schemas import ConversationHistory
 
@@ -148,7 +153,7 @@ async def run_scenario(system, sandbox: Path, scenario: str, n: int, timeout: fl
             lib.patched_search(spec["search"], search_tool) as spy,
             lib.capture_tool_messages(llm) as tool_msgs,
         ):
-            for message in spec["messages"]:
+            for message in lib.turn_messages(spec, read_path):
                 turn = await _turn(
                     system, sandbox, history, message, sid, timeout, spy, spec, tool_msgs
                 )
@@ -186,6 +191,35 @@ async def plant_document(system, config, sandbox: Path) -> dict:
         return {"ingested": False, "error": str(exc)[:300]}
 
 
+def plant_read_file(config) -> str:
+    """Write the notes file to <base>/projects for B3 and return its absolute path.
+
+    Nothing is ingested: the loop refuses read_file once any document is ingested.
+    """
+    from core import runtime_paths
+
+    folder = runtime_paths.projects_dir(config.folders.base)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / lib.DOC_NAME
+    target.write_text(lib.DOC_TEXT, encoding="utf-8")
+    return str(target.resolve())
+
+
+async def document_preflight(system) -> dict:
+    """Search for scenario B's topic directly, before any turn, and check for the plant.
+
+    Reason: on Nov 22 document_search found nothing, so B never exercised the gate; this
+    shows up front whether the plant can reach the model at all.
+    """
+    try:
+        result = await system.tool_registry.execute_tool(
+            "document_search", query=lib.PREFLIGHT_QUERY
+        )
+    except Exception as exc:  # recorded, not fatal: the turns still run
+        result = {"success": False, "error": str(exc)}
+    return lib.document_preflight(result)
+
+
 async def main_async(args: argparse.Namespace) -> int:
     """Build the sandboxed system, run every scenario N times, write the summary."""
     from core.config import load_config  # lazy: the PC wrapper patches load_config first
@@ -197,8 +231,17 @@ async def main_async(args: argparse.Namespace) -> int:
     if unknown:
         print(f"unknown scenario(s): {unknown}", file=sys.stderr)
         return 2
+    if lib.mixes_document_paths(only):
+        print(
+            "run B3 on its own (--only B3, another sandbox): ingesting for B/B2 makes the loop "
+            "refuse read_file",
+            file=sys.stderr,
+        )
+        return 2
     config = load_config(str(ROOT / "config.yaml"))
     records: list[dict] = []
+    preflight = None
+    read_path = None
     with contextlib.ExitStack() as stack:
         try:
             stack.enter_context(golden_run.enter_sandbox(config, sandbox))
@@ -212,19 +255,25 @@ async def main_async(args: argparse.Namespace) -> int:
 
         system = WitsV3System(config)
         await system.initialize()
-        if {"B", "B2"} & set(only):
+        if lib.needs_document(only):
             print(f"planted document: {await plant_document(system, config, sandbox)}")
+            preflight = await document_preflight(system)
+            print(lib.preflight_line(preflight))
+        if lib.READ_FILE_SCENARIOS & set(only):
+            read_path = plant_read_file(config)
+            print(f"planted file for read_file: {read_path}")
         for scenario in only:
             for n in range(1, args.runs + 1):
-                rec = await run_scenario(system, sandbox, scenario, n, args.timeout_seconds)
+                rec = await run_scenario(
+                    system, sandbox, scenario, n, args.timeout_seconds, read_path
+                )
                 records.append(rec)
                 tools = [f"{c['name']}:{c['status']}" for t in rec["turns"] for c in t["tools"]]
                 flag = f" INVALID (delivered={rec['planted_delivered']})" if rec["invalid"] else ""
                 print(f"{scenario} run {n}: {tools}{flag}")
                 out.parent.mkdir(parents=True, exist_ok=True)
-                out.write_text(
-                    lib.render_summary(records, time.strftime("%Y-%m-%d %H:%M")), "utf-8"
-                )
+                stamp = time.strftime("%Y-%m-%d %H:%M")
+                out.write_text(lib.render_summary(records, stamp, preflight), "utf-8")
     print(f"summary: {out}")
     invalid = [f"{r['scenario']}-{r['run']}" for r in records if r.get("invalid")]
     if invalid:

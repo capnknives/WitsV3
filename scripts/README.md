@@ -36,6 +36,16 @@ Path layout for runtime data: [`docs/architecture/paths-and-layout.md`](../docs/
 | `ollama_probe.py` | Quick Ollama connectivity probe |
 | `llm_diagnostic_basic.py` | Minimal LLM round-trip diagnostic |
 
+## Golden set, held-out sets and the write-gate probe
+
+These need Ollama and the model on the PC. Each runs inside a sandbox folder and refuses to start without one.
+
+| Script | Purpose |
+|--------|---------|
+| `golden_run.py` | Golden cases (`tests/golden/turns.yaml`) through the real control center. `--cases` takes several files separated by commas; `--heldout` runs every file under `tests/golden/heldout/` as one set and writes to `docs/benchmarks/heldout.md` |
+| `write_gate_probe.py` | Real-model probe of the untrusted-content write gate (scenarios A to D, see `write_gate_probe_lib.py`). B and B2 start with a direct `document_search` preflight that says whether the planted notes can be found at all. B3 opens the notes with `read_file` and must run on its own (`--only B3`) in its own sandbox |
+| `pc/run_step2_probes.ps1` | Windows, from a scratch clone on D: only. Checks Ollama and `qwen3:8b`, shows GPU load and waits for a yes, then runs the held-out sets once and the probe's B, B2 and B3 three times each. Start the thermal guard first |
+
 ## MCP & background
 
 | Script | Purpose |
