@@ -300,3 +300,29 @@ def test_cases_flag_splits_on_commas():
     args = gr.build_parser().parse_args(["--cases", "a.yaml, b.yaml,"])
     assert gr.resolve_case_files(args) == ["a.yaml", "b.yaml"]
     assert args.out == gr.DEFAULT_OUT
+
+
+def test_shutdown_system_stops_background_work_and_swallows_errors():
+    import asyncio
+    from types import SimpleNamespace
+
+    golden_run = _golden_run()
+
+    calls = []
+
+    async def shutdown():
+        calls.append("shutdown")
+        raise RuntimeError("watcher already stopped")
+
+    async def stop():
+        calls.append("health")
+
+    system = SimpleNamespace(
+        shutdown=shutdown,
+        llm_interface=SimpleNamespace(
+            reliability_manager=SimpleNamespace(stop_health_monitoring=stop)
+        ),
+    )
+    asyncio.run(golden_run.shutdown_system(system))
+    assert calls == ["shutdown", "health"]
+    asyncio.run(golden_run.shutdown_system(SimpleNamespace()))  # no shutdown at all: no error

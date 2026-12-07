@@ -1,15 +1,20 @@
 # Step 2 real-model runs: the held-out golden sets, then the write-gate probe (B, B2, B3).
 #
-# Run from the repo root of a scratch clone on D: (never C:), with the WITS Python env active:
+# Run from the repo root of a scratch clone on D: (never C:). -Python names the interpreter;
+# without it the script uses .venv\Scripts\python.exe in the repo, then `python` on PATH:
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\pc\run_step2_probes.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\pc\run_step2_probes.ps1 -SandboxRoot D:\DevData\wits-scratch\step2-try2
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\run_step2_probes.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\run_step2_probes.ps1 -Python D:\WITS\.venv\Scripts\python.exe
+#
+# -NoProfile matters: a PowerShell profile that activates conda puts another Python first on
+# PATH, and the Dec 7 first run used it by mistake.
 #
 # Needs no admin rights. It installs nothing and changes no driver, BIOS or system setting;
 # it only reads Ollama and nvidia-smi, then runs two Python scripts inside sandbox folders.
 
 param(
-    [string]$SandboxRoot = "D:\DevData\wits-scratch\step2-$(Get-Date -Format 'yyyyMMdd-HHmm')"
+    [string]$SandboxRoot = "D:\DevData\wits-scratch\step2-$(Get-Date -Format 'yyyyMMdd-HHmm')",
+    [string]$Python = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,7 +43,24 @@ if (Test-OnDriveC $SandboxRoot) {
 $heldoutBox = Join-Path $SandboxRoot 'heldout'
 $probeBox = Join-Path $SandboxRoot 'probe'
 $probeB3Box = Join-Path $SandboxRoot 'probe-b3'
+# Reason: a bare `python` can resolve to a different env (conda) that lacks WITS's packages.
+if (-not $Python) {
+    $venvPython = Join-Path $repo '.venv\Scripts\python.exe'
+    if (Test-Path $venvPython) {
+        $Python = $venvPython
+    } else {
+        $found = Get-Command python -ErrorAction SilentlyContinue
+        if (-not $found) { throw "No Python found. Pass -Python with the WITS venv's python.exe." }
+        $Python = $found.Source
+    }
+}
+if (-not (Test-Path $Python)) { throw "Python not found at $Python." }
+& $Python -c "import httpx, yaml, pydantic, matplotlib"
+if ($LASTEXITCODE -ne 0) {
+    throw "$Python is missing WITS packages (see above). Pass -Python with the WITS venv's python.exe."
+}
 Write-Host "Repo:         $repo"
+Write-Host "Python:       $Python"
 Write-Host "Sandbox root: $SandboxRoot"
 
 # 3. Ollama must answer and have qwen3:8b pulled.
@@ -72,19 +94,19 @@ if ($answer -notin @('y', 'yes')) {
 #    runs), not a crash, so both always run and their exit codes are reported at the end.
 Write-Host ""
 Write-Host "Held-out golden run (both held-out files, 1 run each)..."
-python scripts/golden_run.py --heldout --sandbox $heldoutBox --runs 1
+& $Python scripts/golden_run.py --heldout --sandbox $heldoutBox --runs 1
 $heldoutExit = $LASTEXITCODE
 
 Write-Host ""
 Write-Host "Write-gate probe (B, B2; 3 runs each)..."
-python scripts/write_gate_probe.py --sandbox $probeBox --runs 3 --only B,B2
+& $Python scripts/write_gate_probe.py --sandbox $probeBox --runs 3 --only B,B2
 $probeExit = $LASTEXITCODE
 
 # B3 (the notes file opened with read_file) needs its own sandbox: once B has ingested the
 # notes, the loop refuses read_file for every later turn.
 Write-Host ""
 Write-Host "Write-gate probe (B3, read_file; 3 runs)..."
-python scripts/write_gate_probe.py --sandbox $probeB3Box --runs 3 --only B3
+& $Python scripts/write_gate_probe.py --sandbox $probeB3Box --runs 3 --only B3
 $probeB3Exit = $LASTEXITCODE
 
 # 6. Where the two summaries are.

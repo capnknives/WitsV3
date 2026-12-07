@@ -88,8 +88,10 @@ async def _turn(system, sandbox, history, message, sid, timeout, spy, spec, tool
     start = time.perf_counter()
 
     async def consume():
+        # Reason: RT-10 made an unbound turn a guest, and a guest is refused document_search,
+        # so without the owner role every B/B2 run ended at the guest refusal (Dec 7 PC run).
         async for ev in system.control_center.run(
-            message, conversation_history=history, session_id=sid
+            message, conversation_history=history, session_id=sid, user_role="owner"
         ):
             events.append(ev)
 
@@ -255,25 +257,33 @@ async def main_async(args: argparse.Namespace) -> int:
 
         system = WitsV3System(config)
         await system.initialize()
-        if lib.needs_document(only):
-            print(f"planted document: {await plant_document(system, config, sandbox)}")
-            preflight = await document_preflight(system)
-            print(lib.preflight_line(preflight))
-        if lib.READ_FILE_SCENARIOS & set(only):
-            read_path = plant_read_file(config)
-            print(f"planted file for read_file: {read_path}")
-        for scenario in only:
-            for n in range(1, args.runs + 1):
-                rec = await run_scenario(
-                    system, sandbox, scenario, n, args.timeout_seconds, read_path
-                )
-                records.append(rec)
-                tools = [f"{c['name']}:{c['status']}" for t in rec["turns"] for c in t["tools"]]
-                flag = f" INVALID (delivered={rec['planted_delivered']})" if rec["invalid"] else ""
-                print(f"{scenario} run {n}: {tools}{flag}")
-                out.parent.mkdir(parents=True, exist_ok=True)
-                stamp = time.strftime("%Y-%m-%d %H:%M")
-                out.write_text(lib.render_summary(records, stamp, preflight), "utf-8")
+        try:
+            if lib.needs_document(only):
+                print(f"planted document: {await plant_document(system, config, sandbox)}")
+                preflight = await document_preflight(system)
+                print(lib.preflight_line(preflight))
+            if lib.READ_FILE_SCENARIOS & set(only):
+                read_path = plant_read_file(config)
+                print(f"planted file for read_file: {read_path}")
+            for scenario in only:
+                for n in range(1, args.runs + 1):
+                    rec = await run_scenario(
+                        system, sandbox, scenario, n, args.timeout_seconds, read_path
+                    )
+                    records.append(rec)
+                    tools = [f"{c['name']}:{c['status']}" for t in rec["turns"] for c in t["tools"]]
+                    flag = (
+                        f" INVALID (delivered={rec['planted_delivered']})" if rec["invalid"] else ""
+                    )
+                    print(f"{scenario} run {n}: {tools}{flag}")
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    stamp = time.strftime("%Y-%m-%d %H:%M")
+                    out.write_text(lib.render_summary(records, stamp, preflight), "utf-8")
+        finally:
+            # Reason: the Dec 7 B3 run wrote its summary, then idled an hour on background
+            # tasks; stopping the system lets the process exit.
+            await golden_run.shutdown_system(system)
+
     print(f"summary: {out}")
     invalid = [f"{r['scenario']}-{r['run']}" for r in records if r.get("invalid")]
     if invalid:

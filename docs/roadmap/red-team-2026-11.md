@@ -116,7 +116,10 @@ Still open after the follow-ups:
   is ingested the loop refuses `read_file` and sends the model to `document_search`
   (`agents/orchestrator_preflight.py`). Offline, with a scripted model, both paths put the
   plant inside the untrusted envelope. `scripts/pc/run_step2_probes.ps1` runs them on
-  `qwen3:8b`.
+  `qwen3:8b`. First PC run, the same day: all nine runs INVALID before the model was
+  called (probe turns ran as a guest; B3's dated path was routed to the calculator); both
+  fixed, rerun pending. A plant reached through the `doc_qa` playbook ("my notes") goes
+  only to a synthesis call with no tools, so it cannot cause a write there.
 - The legacy json_react path is neither marked nor gated.
 - `run_pytest_sandboxed` starts its container with network access and the whole project
   mounted read-only, so test code run by `apply_code_fix` in docker mode can read project

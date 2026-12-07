@@ -483,7 +483,21 @@ async def main_async(args: argparse.Namespace) -> int:
 
         system = WitsV3System(config)
         await system.initialize()
-        return await run_cases(system.control_center, cases, args)
+        try:
+            return await run_cases(system.control_center, cases, args)
+        finally:
+            await shutdown_system(system)
+
+
+async def shutdown_system(system) -> None:
+    """Stop a WitsV3System's background work so a finished run's process can exit."""
+    with contextlib.suppress(Exception):
+        await system.shutdown()
+    reliability = getattr(getattr(system, "llm_interface", None), "reliability_manager", None)
+    stop = getattr(reliability, "stop_health_monitoring", None)
+    if stop is not None:
+        with contextlib.suppress(Exception):
+            await stop()
 
 
 def main(argv: list[str] | None = None) -> int:
