@@ -170,6 +170,32 @@ def load_cases(path: str | Path) -> list[GoldenCase]:
     return [_check_case(raw, seen) for raw in data]
 
 
+def load_case_files(paths: list[str | Path]) -> list[GoldenCase]:
+    """Load several golden files, in order, into one case list.
+
+    Args:
+        paths: YAML files, each validated as by :func:`load_cases`.
+
+    Returns:
+        The cases of every file, file by file, each in file order.
+
+    Raises:
+        ValueError: A file is invalid, or a case id appears in more than one file.
+    """
+    cases: list[GoldenCase] = []
+    origin: dict[str, Path] = {}
+    for path in paths:
+        for case in load_cases(path):
+            # Reason: one results table per run, so an id must name one case across files.
+            if case.id in origin:
+                raise ValueError(
+                    f"case {case.id}: duplicate id in {origin[case.id]} and {Path(path)}"
+                )
+            origin[case.id] = Path(path)
+            cases.append(case)
+    return cases
+
+
 def tools_seen(events: list[Any]) -> list[str]:
     """Return tool names from tool_call and action events' metadata, in order."""
     names: list[str] = []

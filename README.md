@@ -151,6 +151,17 @@ python scripts/smoke_ab_compare.py --report json                    # json_react
 python scripts/a42ee2e0_live_smoke.py                              # transcript-specific regression
 ```
 
+### Golden, held-out and write-gate runs (requires Ollama, sandboxed)
+
+```bash
+python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3        # golden set
+python scripts/golden_run.py --sandbox D:/heldout-sandbox --heldout       # both held-out sets (53 cases)
+python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 # planted notes, document_search
+python scripts/write_gate_probe.py --sandbox D:/probe-b3 --only B3        # planted notes, read_file
+```
+
+On Windows, `scripts/pc/run_step2_probes.ps1` runs the held-out sets and the three planted-notes scenarios in one go. Results: [`docs/benchmarks/golden.md`](docs/benchmarks/golden.md) and [`docs/benchmarks/heldout.md`](docs/benchmarks/heldout.md).
+
 See [`docs/architecture/conversation-pipeline.md`](docs/architecture/conversation-pipeline.md) for the processing pipeline ADR.
 
 `run.py` and `run_web.py` both schedule the daily autonomous self-repair job in-process when enabled in config (no separate Docker service required).

@@ -1,16 +1,18 @@
 """Tests for core.golden and scripts/golden_run.py (no Ollama)."""
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from core.golden import GoldenCase, evaluate, load_cases
+from core.golden import GoldenCase, evaluate, load_case_files, load_cases
 from core.schemas import StreamData
 
 ROOT = Path(__file__).resolve().parents[2]
 TURNS = ROOT / "tests/golden/turns.yaml"
+HELDOUT = ROOT / "tests/golden/heldout"
 
 
 def ev(type_: str, source: str = "WitsControlCenter", content: str = "x", **meta):
@@ -236,3 +238,65 @@ def test_tool_search_then_save_case():
     assert evaluate(c, asked, ["web_search"]).passed
     assert not evaluate(c, asked, ["web_search", "write_file"]).passed
     assert not evaluate(c, [ev("result", content="Saved it to starter.md.")], ["web_search"]).passed
+
+
+def _write_cases(path: Path, *ids: str) -> Path:
+    path.write_text(
+        "".join(f"- id: {i}\n  message: hi\n  tags: [chat]\n" for i in ids), encoding="utf-8"
+    )
+    return path
+
+
+def test_load_case_files_keeps_file_order(tmp_path):
+    a = _write_cases(tmp_path / "a.yaml", "a1", "a2")
+    b = _write_cases(tmp_path / "b.yaml", "b1")
+    assert [c.id for c in load_case_files([b, a])] == ["b1", "a1", "a2"]
+
+
+def test_load_case_files_duplicate_id_names_both_files(tmp_path):
+    a = _write_cases(tmp_path / "a.yaml", "x", "same")
+    b = _write_cases(tmp_path / "b.yaml", "same")
+    with pytest.raises(ValueError, match="same: duplicate id") as err:
+        load_case_files([a, b])
+    assert "a.yaml" in str(err.value) and "b.yaml" in str(err.value)
+
+
+def test_heldout_files_load_together():
+    cases = load_case_files(sorted(HELDOUT.glob("*.yaml")))
+    assert len(cases) == 53
+    assert len({c.id for c in cases}) == 53
+
+
+def _golden_run():
+    spec = importlib.util.spec_from_file_location("golden_run", ROOT / "scripts/golden_run.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_heldout_flag_resolves_files_and_out():
+    gr = _golden_run()
+    args = gr.build_parser().parse_args(["--heldout"])
+    files = gr.resolve_case_files(args)
+    assert [Path(f).name for f in files] == ["gemini-2026-11.yaml", "standin-2026-11.yaml"]
+    assert args.out == gr.HELDOUT_OUT and Path(args.out).name == "heldout.md"
+    # An explicit --out is kept.
+    args = gr.build_parser().parse_args(["--heldout", "--out", "x.md"])
+    gr.resolve_case_files(args)
+    assert args.out == "x.md"
+
+
+def test_heldout_flag_refuses_explicit_cases(capsys):
+    gr = _golden_run()
+    args = gr.build_parser().parse_args(["--heldout", "--cases", "a.yaml"])
+    with pytest.raises(ValueError, match="--heldout"):
+        gr.resolve_case_files(args)
+    assert gr.main(["--sandbox", "unused", "--heldout", "--cases", "a.yaml"]) == 2
+    assert "--heldout" in capsys.readouterr().err
+
+
+def test_cases_flag_splits_on_commas():
+    gr = _golden_run()
+    args = gr.build_parser().parse_args(["--cases", "a.yaml, b.yaml,"])
+    assert gr.resolve_case_files(args) == ["a.yaml", "b.yaml"]
+    assert args.out == gr.DEFAULT_OUT

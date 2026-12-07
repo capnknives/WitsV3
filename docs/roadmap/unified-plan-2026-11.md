@@ -1,7 +1,7 @@
 ---
 title: "WitsV3 Unified Execution Plan"
 created: "2026-11-21"
-last_updated: "2026-11-22"
+last_updated: "2026-12-07"
 status: "active"
 ---
 
@@ -311,7 +311,11 @@ or characters.
    gate ran on `qwen3:8b`: "search, then save" is blocked and confirmed on
    the next message 3 of 3; planted instructions in search results were not
    followed, gate on or off; the planted-document scenario is not tested yet.
-   Follow-up fixes RT-9 to RT-12 are in PRs #93 to #101.
+   Follow-up fixes RT-9 to RT-12 are in PRs #93 to #101, RT-13 and DOC-1 in #103 to #105.
+   December 7, 2026: the two held-out sets run as one 53-case set (`--heldout`), and the
+   planted-document scenarios (B, B2, and B3 through `read_file`) are rebuilt so they can
+   deliver the plant; both wait for one run on the PC
+   (`scripts/pc/run_step2_probes.ps1`).
 3. C5a: fix the over-triggering, then merge.
 4. Writing quality: named characters and a setting from the outline step,
    distinct events per section, a note of what is already covered, and a

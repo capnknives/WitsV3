@@ -7,6 +7,10 @@ resolved path is outside it. Running against real data needs both live flags.
 Usage:
     python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3 --tag chat
     python scripts/golden_run.py --live --i-understand-this-touches-real-data
+    python scripts/golden_run.py --sandbox D:/golden-sandbox --heldout
+
+--cases takes several files separated by commas; --heldout means every file under
+tests/golden/heldout/ and writes to docs/benchmarks/heldout.md unless --out is given.
 """
 
 from __future__ import annotations
@@ -29,12 +33,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from core import golden_failures  # noqa: E402
-from core.golden import GoldenCase, evaluate, load_cases, tools_seen  # noqa: E402
+from core.golden import GoldenCase, evaluate, load_case_files, tools_seen  # noqa: E402
 
 try:  # C1a may not be merged yet
     from core import turn_metrics
 except ImportError:
     turn_metrics = None
+
+DEFAULT_CASES = str(ROOT / "tests/golden/turns.yaml")
+DEFAULT_OUT = str(ROOT / "docs/benchmarks/golden.md")
+HELDOUT_DIR = ROOT / "tests/golden/heldout"
+# Reason: held-out results get their own table so they never mix into the golden one.
+HELDOUT_OUT = str(ROOT / "docs/benchmarks/heldout.md")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,8 +53,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--runs", type=int, default=1, help="runs per case (default 1)")
     p.add_argument("--only", default="", help="comma-separated case ids")
     p.add_argument("--tag", default="", help="only cases with this tag")
-    p.add_argument("--cases", default=str(ROOT / "tests/golden/turns.yaml"))
-    p.add_argument("--out", default=str(ROOT / "docs/benchmarks/golden.md"))
+    p.add_argument("--cases", default=DEFAULT_CASES, help="case files, comma-separated")
+    p.add_argument("--heldout", action="store_true", help="run every held-out case file")
+    p.add_argument("--out", default=DEFAULT_OUT)
     p.add_argument("--sandbox", default="", help="DIR that holds all data for this run")
     p.add_argument("--live", action="store_true", help="run against real data (needs ack flag)")
     p.add_argument("--i-understand-this-touches-real-data", action="store_true", dest="ack")
@@ -433,11 +444,29 @@ async def run_cases(control_center, cases, args) -> int:
     return 1 if failed_all else 0
 
 
+def resolve_case_files(args: argparse.Namespace) -> list[str]:
+    """The case files this run loads; with --heldout, also move a default --out.
+
+    Returns:
+        Paths in load order: the held-out files sorted by name, or --cases split on commas.
+
+    Raises:
+        ValueError: --heldout is combined with a non-default --cases.
+    """
+    if not args.heldout:
+        return [s.strip() for s in args.cases.split(",") if s.strip()]
+    if args.cases != DEFAULT_CASES:
+        raise ValueError("--heldout cannot be combined with --cases")
+    if args.out == DEFAULT_OUT:
+        args.out = HELDOUT_OUT
+    return [str(p) for p in sorted(HELDOUT_DIR.glob("*.yaml"))]
+
+
 async def main_async(args: argparse.Namespace) -> int:
     """Build the system (sandboxed unless live), run selected cases, return the exit code."""
     from core.config import load_config  # live system, imported lazily
 
-    cases = load_cases(args.cases)
+    cases = load_case_files(resolve_case_files(args))
     only = {s for s in args.only.split(",") if s}
     cases = [
         c for c in cases if (not only or c.id in only) and (not args.tag or args.tag in c.tags)
@@ -466,6 +495,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not args.live and not args.sandbox:
         print("--sandbox DIR is required (or --live with the acknowledgement)", file=sys.stderr)
+        return 2
+    try:
+        resolve_case_files(args)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
         return 2
     return asyncio.run(main_async(args))
 
