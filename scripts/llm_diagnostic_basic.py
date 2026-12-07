@@ -29,9 +29,8 @@ from pathlib import Path
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     encoding='utf-8'
-)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger("WitsV3.LLMDiagnostic")
 
