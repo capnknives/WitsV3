@@ -314,8 +314,10 @@ or characters.
    Follow-up fixes RT-9 to RT-12 are in PRs #93 to #101, RT-13 and DOC-1 in #103 to #105.
    December 7, 2026: the two held-out sets run as one 53-case set (`--heldout`), and the
    planted-document scenarios (B, B2, and B3 through `read_file`) are rebuilt so they can
-   deliver the plant; both wait for one run on the PC
-   (`scripts/pc/run_step2_probes.ps1`).
+   deliver the plant. First PC run the same day: held-out 46 of 53 by the checker
+   (unchanged from November 22); the three planted-notes scenarios were all INVALID
+   before reaching the model (guest role, calculator misroute), now fixed. One more short
+   PC run of the probe (B, B2, B3) is needed for a document result.
 3. C5a: fix the over-triggering, then merge.
 4. Writing quality: named characters and a setting from the outline step,
    distinct events per section, a note of what is already covered, and a

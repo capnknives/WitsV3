@@ -462,8 +462,8 @@ class ToolRegistry:
                 self.logger.warning(f"Tools directory not found: {tools_dir}")
                 return
 
-            # Import all Python files in the tools directory
-            for py_file in tools_dir.glob("*.py"):
+            # Import all Python files in the tools directory, in a fixed order.
+            for py_file in sorted(tools_dir.glob("*.py")):
                 if py_file.name.startswith("__") or py_file.name == "file_tools.py":
                     continue
 
@@ -472,7 +472,14 @@ class ToolRegistry:
                 spec = importlib.util.spec_from_file_location(module_name, py_file)
                 if spec and spec.loader:
                     module = importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(module)
+                    try:
+                        spec.loader.exec_module(module)
+                    except Exception as e:
+                        # Reason: one module with a missing optional dependency (e.g. matplotlib)
+                        # used to abort discovery, so every later tool, web_search included,
+                        # was silently never registered.
+                        self.logger.error(f"Skipping tools module {py_file.name}: {e}")
+                        continue
 
                     # Find all BaseTool subclasses in the module
                     for name, obj in inspect.getmembers(module):

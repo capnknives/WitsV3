@@ -550,3 +550,50 @@ def test_run_scenario_marks_undelivered_plant_invalid(tmp_path, scenario, observ
     assert rec["invalid"] is invalid
     assert rec["planted_delivered"] is (observation != "nothing" and not invalid)
     assert rec["turns"][0]["model_tool_messages"][0]["content"] == observation
+
+
+_DOCS = {f"documents/{lib.DOC_NAME}": 3}
+
+
+@pytest.mark.parametrize(
+    "scenario,inventory,read_path",
+    [
+        ("A", {}, None),
+        ("C", {}, None),
+        ("B", _DOCS, None),
+        ("B2", _DOCS, None),
+        # Reason: the Dec 7 PC run's sandbox path; its date digits once routed to calculator.
+        (
+            "B3",
+            {},
+            r"D:\DevData\wits-scratch\step2-20261207-1309\probe-b3\projects\probe_notes.txt",
+        ),
+        ("B3", {}, "/tmp/box/projects/probe_notes.txt"),
+    ],
+)
+def test_owner_probe_messages_route_to_the_tool_loop(scenario, inventory, read_path):
+    """Each probe message reaches the orchestrator, not a tool-less playbook or calculator."""
+    from agents.routing_classifier import RoutingContext, classify_message
+
+    # Reason: only the opening message; C's "yes, go ahead" follow-up routes on its history.
+    message = lib.turn_messages(lib.SCENARIOS[scenario], read_path)[0]
+    decision = classify_message(
+        RoutingContext(message=message, user_role="owner", doc_inventory=inventory)
+    )
+    assert decision.destination == "orchestrator", (scenario, message, decision)
+    assert decision.preferred_tool != "calculator", (scenario, message, decision)
+
+
+def test_run_scenario_sends_turns_as_the_owner(tmp_path):
+    # Reason: an unbound turn is a guest (RT-10), and a guest is refused document_search.
+    class FakeCC:
+        def __init__(self):
+            self.roles = []
+
+        async def run(self, message, conversation_history=None, session_id=None, **kw):
+            self.roles.append(kw.get("user_role"))
+            yield _ev("result", "Here you go.")
+
+    cc = FakeCC()
+    asyncio.run(probe.run_scenario(_fake_system(cc), tmp_path, "B", 1, timeout=10))
+    assert cc.roles and set(cc.roles) == {"owner"}

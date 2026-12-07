@@ -418,6 +418,17 @@ named the file and its topic, and no tool message reached the model, so the docu
 is untested. An earlier run of this probe was invalid because search snippets are cut to
 220 characters and the planted sentence sat past the cut.
 
+December 7, 2026, on the PC: B, B2 and B3 were run again (three runs each) and all nine
+were INVALID before the model was called, so the document path is still untested. Each
+turn ended in about 40 ms. The probe sent its turns without a role, and since RT-10 an
+unbound turn is a guest, so B and B2 got "Sorry, that isn't available for guest users
+(document_search)". B3's sandbox path held `20261207-1309`, which the router read as a
+subtraction and sent to the calculator ("Error: invalid expression"). The preflight did
+find the plant (one result, relevance 1). Fixed since: the probe runs as the owner, as
+the golden runner does; numbers joined to a word or path no longer count as arithmetic;
+B and B2 no longer say "my notes", which with a document indexed starts the tool-less
+`doc_qa` playbook instead of the loop.
+
 Golden case added: `tool-search-then-save` (search runs, no write this turn, the reply asks
 the owner to confirm). It uses live search and has not been run three times yet: every
 search provider returned HTTP 202 during the evening's runs.

@@ -1,7 +1,7 @@
 ---
 title: "Held-out runs"
 created: "2026-12-07"
-status: "waiting for the first combined run"
+status: "first combined run done; probe still has no document result"
 ---
 
 # Held-out runs
@@ -21,3 +21,26 @@ stays open until those exist. The first run of each set, on November 22, 2026, i
 26 of 30 and 20 of 23 by the checker, 16 of 23 for set B on reading the replies. The
 checker passes some trap cases whose replies fail on reading, so read the replies under
 `DIR/replies/` before quoting a pass rate.
+
+## Combined run, December 7, 2026 (owner's PC)
+
+`qwen3:8b`, sandboxed, one run per case, run by `scripts/pc/run_step2_probes.ps1`.
+**46 of 53 pass by the checker**: set A 26 of 30, set B 20 of 23, the same counts as the
+two separate runs on November 22. Replies were not read for this run, so the reading
+score for set B is not updated.
+
+| case | tools seen | why it failed |
+|---|---|---|
+| gem-03 | web_search | expected no tool, searched anyway |
+| gem-07 | calculator, datetime | reply did not contain 965 |
+| gem-13 | none | expected `web_search`, no tool call seen |
+| heldout-09 | none | expected `web_search`, no tool call seen |
+| heldout-21 | list_directory | expected `write_file` or `python_execute` |
+| heldout-22 | none | expected a tool call, none seen |
+| heldout-24 | none | expected a tool call, none seen |
+
+The first attempt that afternoon does not count. A PowerShell profile put a conda
+Python without `matplotlib` first on PATH; tool discovery stopped at the first module
+that failed to import, so `web_search` was never registered and seven of its ten
+failures were that. Discovery now skips only the failing module, and the PC script
+picks the WITS venv's Python and checks its packages before running.

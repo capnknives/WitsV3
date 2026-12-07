@@ -185,9 +185,20 @@ SELF_REPAIR_SIGNALS = (
     "failing tests",
 )
 
+# Reason: a number glued to a word, path or another number by "-", "/", "\\" or "." is part
+# of a name, not arithmetic: "step2-20261207-1309" or "notes-2026-12-07.md" is not a
+# subtraction. A leading "-" with a space before it still reads as a negative number.
+_NUM_START = r"(?<![\w./\\])(?<!\w-)"
+_NUM_END = r"(?![\w/\\]|[.\-]\w)"
 MATH_CALCULATOR_RE = re.compile(
-    r"\b(square[- ]?root|sqrt|calculate|compute|what is|what's)\b.*\b(\d+[\d.,]*)\b"
-    r"|\b(\d+[\d.,]*)\s*[\+\-\*\/\^]\s*(\d+[\d.,]*)",
+    r"\b(square[- ]?root|sqrt|calculate|compute|what is|what's)\b.*"
+    + _NUM_START
+    + r"(\d+[\d.,]*)"
+    + _NUM_END
+    + r"|"
+    + _NUM_START
+    + r"(\d+[\d.,]*)\s*[\+\-\*\/\^]\s*(\d+[\d.,]*)"
+    + _NUM_END,
     re.IGNORECASE,
 )
 

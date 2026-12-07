@@ -160,7 +160,7 @@ python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 # plan
 python scripts/write_gate_probe.py --sandbox D:/probe-b3 --only B3        # planted notes, read_file
 ```
 
-On Windows, `scripts/pc/run_step2_probes.ps1` runs the held-out sets and the three planted-notes scenarios in one go. Results: [`docs/benchmarks/golden.md`](docs/benchmarks/golden.md) and [`docs/benchmarks/heldout.md`](docs/benchmarks/heldout.md).
+On Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pc/run_step2_probes.ps1 -Python <WITS venv python.exe>` runs the held-out sets and the three planted-notes scenarios in one go. Results: [`docs/benchmarks/golden.md`](docs/benchmarks/golden.md) and [`docs/benchmarks/heldout.md`](docs/benchmarks/heldout.md).
 
 See [`docs/architecture/conversation-pipeline.md`](docs/architecture/conversation-pipeline.md) for the processing pipeline ADR.
 
