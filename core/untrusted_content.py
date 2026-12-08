@@ -69,6 +69,8 @@ WRITE_BLOCKED = (
 #   container has the network, so both are "both" in every mode.
 # - ask_claude sends its prompt to Anthropic; it is also owner-approval only.
 # - enhanced_reasoning draws on neural-web memory, so it is a private read.
+# - write_long_text calls only the local model and writes under projects/writing/, so it
+#   is "neither", like write_file.
 # Setting the private fact never refuses a write by itself: write tools are "neither"
 # here and stay governed by the RT-3 rule above.
 TOOL_CLASSES: dict[str, str] = {
@@ -93,6 +95,7 @@ TOOL_CLASSES: dict[str, str] = {
     "search_mcp_tools": "outbound",
     "ask_claude": "outbound",
     "write_file": "neither",
+    "write_long_text": "neither",
     "knowledge_log_add_fact": "neither",
     "promote_to_core_memory": "neither",
     "guest_set_age_band": "neither",
