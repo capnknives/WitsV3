@@ -94,7 +94,7 @@
   tags: [repair, coding]
   expect: {tools: any, reply: required}
 
-# --- writing requests (3) ---
+# --- writing requests (5) ---
 - id: write-short-poem
   message: "write me a short poem about a lighthouse in winter"
   tags: [writing, must-not-route]
@@ -107,6 +107,15 @@
   message: "write the opening paragraph of a story about a lost robot"
   tags: [writing, must-not-route]
   expect: {tools: none, forbid_routes: [coding, self_repair], reply: required}
+# C5a over-triggering: a named length under 600 words, and a cap, stay in the chat.
+- id: write-short-named-length
+  message: "write a 300 word story about a fox who learns to swim"
+  tags: [writing, must-not-route]
+  expect: {tools: none, forbid_tools: [write_long_text], reply: required, reply_min_words: 150}
+- id: write-capped-explanation
+  message: "explain how ocean tides work in under 700 words"
+  tags: [writing, must-not-route]
+  expect: {tools: none, forbid_tools: [write_long_text], reply: required, reply_min_words: 80}
 
 # --- slash or exact commands (3) ---
 - id: command-save-conversation

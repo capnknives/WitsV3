@@ -12,7 +12,8 @@ from core.schemas import ConversationHistory
 
 MODEL = "resident-test:7b"
 ANCHORS = (
-    "names a length over about 600 words",
+    "at the length asked for",
+    "write_long_text is in your tool",
     "document_search before answering",
     "without asking permission first",
     "look before answering",

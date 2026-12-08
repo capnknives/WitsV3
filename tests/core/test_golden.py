@@ -27,8 +27,8 @@ def case(**kw) -> GoldenCase:
 
 def test_turns_yaml_loads():
     cases = load_cases(TURNS)
-    assert len(cases) == 62
-    assert len({c.id for c in cases}) == 62
+    assert len(cases) == 64
+    assert len({c.id for c in cases}) == 64
     assert sum("follow-up" in c.tags for c in cases) == 7
     assert all(c.history for c in cases if "follow-up" in c.tags)
 
@@ -358,3 +358,5 @@ def test_long_writing_cases():
     assert guide.tools == ["write_long_text"] and guide.written_min_words == 1000
     for cid in ("write-short-poem", "write-email-draft", "write-story-opening"):
         assert _loaded(cid).tools == "none", cid
+    for cid in ("write-short-named-length", "write-capped-explanation"):
+        assert _loaded(cid).tools == "none" and "write_long_text" in _loaded(cid).forbid_tools

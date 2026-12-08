@@ -13,7 +13,7 @@ import logging
 import re
 import unicodedata
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from agents.native_loop_support import build_tool_specs, sent_schema
@@ -134,6 +134,24 @@ class TierSpecs:
     payload: list[dict[str, Any]]
     schemas: dict[str, dict[str, Any]]
     lookup: list[dict[str, Any]]
+
+    def without(self, names: Iterable[str]) -> TierSpecs:
+        """These specs with ``names`` taken out of the ``always`` tier for one turn.
+
+        The tools leave the payload and the guard schemas and are not added to the
+        lookup tier, so neither a direct call nor ``find_tools``/``use_tool`` can reach
+        them: the guard rejects them as unknown. Specs without any of ``names`` in the
+        ``always`` tier are returned unchanged (same object, same payload bytes).
+        """
+        drop = set(names) & self.tiers.always
+        if not drop:
+            return self
+        return TierSpecs(
+            replace(self.tiers, always=self.tiers.always - drop),
+            [t for t in self.payload if t["function"]["name"] not in drop],
+            {n: s for n, s in self.schemas.items() if n not in drop},
+            self.lookup,
+        )
 
 
 @dataclass(frozen=True)

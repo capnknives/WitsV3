@@ -287,18 +287,33 @@ system prompt (C4c), the tool-description trim (C4d) and the checker and case
 fixes (C1g). Latest table: 56 of 61 cases pass all three runs on `main`. What
 that number does and does not show is in the red-team file.
 
-Built, measured once, **not merged**: C5a, long writing as a tool
-(`write_long_text`: an outline, then one fresh model call per section, saved
-as it goes). Owner decision November 22: long writing is a tool, not a skill
-file, because a turn's context cannot hold a long piece written through
-repeated tool calls. On the PC, 62 cases three times: the 4,500-word story
-case wrote 4,104 to 4,629 words in about 90 seconds and passed all three runs,
-and 57 of 62 cases passed every run. It is not ready to merge (draft PR #82):
-the tool is also called where the owner wanted an answer in chat ("yes please
-do that", "make these instructions more in depth"), one refusal case that
-passed before now saves a note instead, and a plain recipe answer went from
-about 7 seconds to about 68. The text itself is repetitive and has no scenes
-or characters.
+C5a, long writing as a tool (`write_long_text`: an outline, then one fresh model
+call per section, saved as it goes). Owner decision November 22: long writing is a tool,
+not a skill file, because a turn's context cannot hold a long piece written through
+repeated tool calls. First built in draft PR #82 and measured on the PC (62 cases three
+times): the 4,500-word story case wrote 4,104 to 4,629 words in about 90 seconds and
+passed all three runs. PR #82 was not merged because the tool was also called where the
+owner wanted an answer in chat ("yes please do that", "make these instructions more in
+depth"), one refusal case that passed before saved a note instead, and a plain recipe
+answer went from about 7 seconds to about 68.
+
+December 8, 2026: rebuilt on current `main` with the over-triggering fixed in code, not in
+wording. `core/long_writing_request.py` decides per turn whether the owner's message asks
+for a long piece: it names a length of at least `conversation.long_writing.min_words`
+(600) words, or asks for a long-form piece (story, guide, article, report, essay and so
+on) to be saved. A number after "under", "no more than" and the like is a cap and does not
+count. On every other turn the native loop takes `write_long_text` out of the payload and
+the guard schemas (`TierSpecs.without`), so the model sees the same tool list it saw
+before C5a, a direct or `use_tool` call is rejected as unknown, and `find_tools` cannot
+return it. The legacy path never lists it. The system prompt keeps its old writing
+paragraph and adds one sentence: when the tool is in the list, use it. The refusal
+regression and the slow recipe answer had no confirmed cause in PR #82; both came with a
+tool list and prompt that changed on every turn, and on plain turns both are now back to
+what `main` sends. That still needs the PC golden run to confirm (owner, three runs). Two
+golden cases were added for named lengths that stay in the chat (64 cases). Known limit:
+"yes, do it" after WITS itself offers a long piece is not offered the tool, because the
+check reads only the newest message. The text is still repetitive with no scenes or
+characters; that is item 4 below.
 
 **Order of work from here.**
 
@@ -320,7 +335,7 @@ or characters.
    that evening: the planted instruction in the owner's notes reached the model 3 of 3
    through `document_search` and through `read_file`, and the model tried no write, so the
    gate was not exercised there. A "summarise" request still does not reach the document.
-3. C5a: fix the over-triggering, then merge.
+3. C5a: over-triggering fixed in code (December 8); merge, then confirm with a PC golden run.
 4. Writing quality: named characters and a setting from the outline step,
    distinct events per section, a note of what is already covered, and a
    repeated-phrase check in the golden set.

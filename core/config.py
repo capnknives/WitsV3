@@ -449,6 +449,13 @@ class LongWritingSettings(BaseModel):
 
     max_seconds: int = Field(default=600, gt=0, description="Time limit for one whole piece")
     max_sections: int = Field(default=14, gt=0, le=14, description="Most sections per piece")
+    min_words: int = Field(
+        default=600,
+        gt=0,
+        description="Shortest length a message must name for the native loop to offer "
+        "write_long_text (core/long_writing_request.py); a long-form piece the owner asks to "
+        "save is offered whatever its length",
+    )
 
 
 class ConversationSettings(BaseModel):
