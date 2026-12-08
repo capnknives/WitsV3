@@ -74,10 +74,14 @@ def filter_scenarios(
     return out
 
 
-def _record(state: SmokeRunState, scenario_id: str, tier: str, passed: bool, detail: str = "") -> None:
+def _record(
+    state: SmokeRunState, scenario_id: str, tier: str, passed: bool, detail: str = ""
+) -> None:
     if smoke_metrics_enabled() and get_current():
         get_current().passed = passed
-    state.results.append(SmokeResult(scenario_id=scenario_id, tier=tier, passed=passed, detail=detail))
+    state.results.append(
+        SmokeResult(scenario_id=scenario_id, tier=tier, passed=passed, detail=detail)
+    )
     label = "PASS" if passed else "FAIL"
     print(f"  {label}  {scenario_id}" + (f" — {detail}" if detail else ""))
 
@@ -89,7 +93,9 @@ def _skip(state: SmokeRunState, scenario_id: str, tier: str, detail: str) -> Non
     print(f"  SKIP  {scenario_id} — {detail}")
 
 
-async def collect_streams(agent, user_input: str, conversation: ConversationHistory, session_id: str, **kwargs):
+async def collect_streams(
+    agent, user_input: str, conversation: ConversationHistory, session_id: str, **kwargs
+):
     parts: list[str] = []
     tool_hits: list[str] = []
     final = ""
@@ -144,7 +150,11 @@ async def run_operator_check(scenario: dict[str, Any], system, state: SmokeRunSt
                     return
             _record(state, sid, tier, ok)
         elif check == "mcp_health":
-            from core.mcp_health import clear_server_health, get_server_health, record_connect_failure
+            from core.mcp_health import (
+                clear_server_health,
+                get_server_health,
+                record_connect_failure,
+            )
 
             clear_server_health()
             record_connect_failure("smoke-test", "simulated connect failure")
@@ -298,7 +308,9 @@ async def run_routing_scenario(scenario: dict[str, Any], wcca, state: SmokeRunSt
         passed = _evaluate_intent_assertions(intent, assertions)
         detail = ""
         if not passed:
-            detail = str({k: intent.get(k) for k in sorted(intent.keys()) if not k.startswith("_")})[:200]
+            detail = str(
+                {k: intent.get(k) for k in sorted(intent.keys()) if not k.startswith("_")}
+            )[:200]
         _record(state, sid, tier, passed, detail)
 
 
@@ -334,7 +346,10 @@ def _evaluate_performance_budgets(assertions: dict[str, Any]) -> tuple[bool, str
 
     if "llm_calls_max" in assertions and metrics.llm_calls > assertions["llm_calls_max"]:
         return False, f"llm_calls={metrics.llm_calls} > max {assertions['llm_calls_max']}"
-    if "react_iterations_max" in assertions and metrics.react_iterations > assertions["react_iterations_max"]:
+    if (
+        "react_iterations_max" in assertions
+        and metrics.react_iterations > assertions["react_iterations_max"]
+    ):
         return (
             False,
             f"react_iterations={metrics.react_iterations} > max {assertions['react_iterations_max']}",
@@ -390,7 +405,9 @@ async def run_multiturn_scenario(scenario: dict[str, Any], system, state: SmokeR
             if turn.get("expect_clarification"):
                 pending = getattr(system.control_center, "_pending_clarifications", {})
                 if session_id not in pending:
-                    _record(state, sid, tier, False, f"turn {idx + 1}: expected pending clarification")
+                    _record(
+                        state, sid, tier, False, f"turn {idx + 1}: expected pending clarification"
+                    )
                     return
 
             if turn_assert:
@@ -494,8 +511,14 @@ async def run_live_scenario(scenario: dict[str, Any], system, state: SmokeRunSta
             pass
 
         passed, detail = _evaluate_live_assertions(
-            assertions, final=final, blob=blob, tools=tools, stream_types=stream_types,
-            session_id=session_id, system=system, message=message,
+            assertions,
+            final=final,
+            blob=blob,
+            tools=tools,
+            stream_types=stream_types,
+            session_id=session_id,
+            system=system,
+            message=message,
         )
         if passed:
             perf_ok, perf_detail = _evaluate_performance_budgets(assertions)
@@ -565,7 +588,11 @@ def _evaluate_live_assertions(
     if "export_file" in assertions:
         root = system.config.runtime_paths.root
         path = exports_dir(root) / assertions["export_file"]
-        msg_count = len(system.session_histories.get(session_id, ConversationHistory(session_id=session_id)).messages)
+        msg_count = len(
+            system.session_histories.get(
+                session_id, ConversationHistory(session_id=session_id)
+            ).messages
+        )
         min_export = max(40, msg_count * 20)
         if not path.is_file() or path.stat().st_size < min_export:
             return False, f"export size={path.stat().st_size if path.is_file() else 0}"

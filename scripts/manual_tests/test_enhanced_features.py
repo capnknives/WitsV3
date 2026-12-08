@@ -14,7 +14,10 @@ from core.concrete_meta_reasoning import WitsV3MetaReasoningEngine
 from core.tool_composition import IntelligentToolComposer
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
 
 async def test_enhanced_features():
     """Test all enhanced WitsV3 features"""
@@ -23,7 +26,7 @@ async def test_enhanced_features():
 
     try:
         # Load config
-        config = WitsV3Config.from_yaml('config.yaml')
+        config = WitsV3Config.from_yaml("config.yaml")
         print("✅ Configuration loaded successfully")
 
         # Test Meta-reasoning Engine
@@ -36,7 +39,7 @@ async def test_enhanced_features():
         test_context = {
             "complexity": "moderate",
             "time_limit": 300,
-            "constraints": ["privacy_compliant", "accurate_results"]
+            "constraints": ["privacy_compliant", "accurate_results"],
         }
 
         problem_space = await meta_engine.analyze_problem_space(test_goal, test_context)
@@ -65,7 +68,7 @@ async def test_enhanced_features():
         workflow = await tool_composer.compose_workflow(
             composition_goal,
             available_tools,
-            constraints={"max_time": 120, "parallel_allowed": True}
+            constraints={"max_time": 120, "parallel_allowed": True},
         )
         print(f"✅ Workflow composed:")
         print(f"   - Strategy: {workflow.strategy.value}")
@@ -87,8 +90,10 @@ async def test_enhanced_features():
     except Exception as e:
         print(f"❌ Error during testing: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 if __name__ == "__main__":
     success = asyncio.run(test_enhanced_features())

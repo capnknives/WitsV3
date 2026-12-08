@@ -5,20 +5,24 @@ Tests only the core OllamaInterface without adaptive LLM
 """
 
 import asyncio
+
 # Fix Unicode encoding issues
 import os
-os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+os.environ["PYTHONIOENCODING"] = "utf-8"
 
 import sys
 import codecs
+
 # Set UTF-8 encoding for stdout/stderr
-if hasattr(sys.stdout, 'buffer'):
-    sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer)
-    sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer)
+if hasattr(sys.stdout, "buffer"):
+    sys.stdout = codecs.getwriter("utf-8")(sys.stdout.buffer)
+    sys.stderr = codecs.getwriter("utf-8")(sys.stderr.buffer)
 
 # Fix Unicode encoding issues
 import sys
-sys.stdout.reconfigure(encoding='utf-8')
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 import logging
 import sys
@@ -29,8 +33,8 @@ from pathlib import Path
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    encoding='utf-8'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    encoding="utf-8",
 )
 logger = logging.getLogger("WitsV3.LLMDiagnostic")
 
@@ -38,6 +42,7 @@ logger = logging.getLogger("WitsV3.LLMDiagnostic")
 current_dir = Path(__file__).parent
 if current_dir not in sys.path:
     sys.path.insert(0, str(current_dir))
+
 
 async def test_basic_llm():
     """Test basic LLM functionality with OllamaInterface."""
@@ -83,6 +88,7 @@ async def test_basic_llm():
         logger.error(f"LLM test failed: {e}")
         return False
 
+
 async def main():
     """Main entry point."""
     logger.info("WitsV3 Basic LLM Interface Diagnostic")
@@ -97,9 +103,10 @@ async def main():
         logger.error("❌ LLM interface tests failed - check Ollama configuration")
         return 1
 
+
 if __name__ == "__main__":
     # Set environment variable to indicate diagnostic mode
-    os.environ['WITSV3_DIAGNOSTIC_MODE'] = '1'
+    os.environ["WITSV3_DIAGNOSTIC_MODE"] = "1"
 
     # Run the diagnostic
     exit_code = asyncio.run(main())

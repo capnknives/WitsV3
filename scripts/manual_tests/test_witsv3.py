@@ -8,14 +8,16 @@ import asyncio
 
 # Fix Unicode encoding issues
 import os
-os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+os.environ["PYTHONIOENCODING"] = "utf-8"
 
 import sys
 import codecs
+
 # Set UTF-8 encoding for stdout/stderr
-if hasattr(sys.stdout, 'buffer'):
-    sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer)
-    sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer)
+if hasattr(sys.stdout, "buffer"):
+    sys.stdout = codecs.getwriter("utf-8")(sys.stdout.buffer)
+    sys.stderr = codecs.getwriter("utf-8")(sys.stderr.buffer)
 
 import logging
 import time
@@ -25,18 +27,23 @@ from pathlib import Path
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    encoding='utf-8',
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    encoding="utf-8",
     handlers=[
         logging.StreamHandler(),
-        logging.FileHandler('logs/test_witsv3.log') if Path('logs').exists() else logging.NullHandler()
-    ]
+        (
+            logging.FileHandler("logs/test_witsv3.log")
+            if Path("logs").exists()
+            else logging.NullHandler()
+        ),
+    ],
 )
 logger = logging.getLogger("WitsV3.Test")
 
 # Set environment variables to indicate test mode
-os.environ['CURSOR_TEST_MODE'] = '1'
-os.environ['WITSV3_TEST_MODE'] = 'true'
+os.environ["CURSOR_TEST_MODE"] = "1"
+os.environ["WITSV3_TEST_MODE"] = "true"
+
 
 class WitsV3Tester:
     """Non-interactive tester for WitsV3 system."""
@@ -64,7 +71,7 @@ class WitsV3Tester:
 
             # Initialize LLM interface
             llm_interface = get_llm_interface(self.config)
-            self.system_components['llm'] = llm_interface
+            self.system_components["llm"] = llm_interface
             logger.info("✅ LLM interface initialized")
 
             # Test LLM connection
@@ -76,18 +83,17 @@ class WitsV3Tester:
                 raise
 
             # Initialize memory manager
-            memory_manager = MemoryManager(
-                config=self.config,
-                llm_interface=llm_interface
-            )
+            memory_manager = MemoryManager(config=self.config, llm_interface=llm_interface)
             await memory_manager.initialize()
-            self.system_components['memory'] = memory_manager
+            self.system_components["memory"] = memory_manager
             logger.info("✅ Memory manager initialized")
 
             # Initialize tool registry
             tool_registry = ToolRegistry()
-            self.system_components['tools'] = tool_registry
-            logger.info(f"✅ Tool registry initialized with {len(tool_registry.get_all_tools())} tools")
+            self.system_components["tools"] = tool_registry
+            logger.info(
+                f"✅ Tool registry initialized with {len(tool_registry.get_all_tools())} tools"
+            )
 
             # Initialize orchestrator
             orchestrator = LLMDrivenOrchestrator(
@@ -95,9 +101,9 @@ class WitsV3Tester:
                 config=self.config,
                 llm_interface=llm_interface,
                 memory_manager=memory_manager,
-                tool_registry=tool_registry
+                tool_registry=tool_registry,
             )
-            self.system_components['orchestrator'] = orchestrator
+            self.system_components["orchestrator"] = orchestrator
             logger.info("✅ Orchestrator initialized")
 
             # Initialize control center
@@ -106,9 +112,9 @@ class WitsV3Tester:
                 config=self.config,
                 llm_interface=llm_interface,
                 memory_manager=memory_manager,
-                orchestrator_agent=orchestrator
+                orchestrator_agent=orchestrator,
             )
-            self.system_components['control_center'] = control_center
+            self.system_components["control_center"] = control_center
             logger.info("✅ Control center initialized")
 
             return True
@@ -128,7 +134,7 @@ class WitsV3Tester:
             "What time is it?",
         ]
 
-        control_center = self.system_components.get('control_center')
+        control_center = self.system_components.get("control_center")
         if not control_center:
             logger.error("❌ Control center not available for testing")
             return False
@@ -139,7 +145,11 @@ class WitsV3Tester:
 
                 # Process the test input
                 response_parts = []
-                async for stream_data in control_center.run(user_input=test_input, goal="Answer the question or respond to the statement", user_role="owner"):
+                async for stream_data in control_center.run(
+                    user_input=test_input,
+                    goal="Answer the question or respond to the statement",
+                    user_role="owner",
+                ):
                     if stream_data.type in ["result", "error"]:
                         response_parts.append(stream_data.content)
 
@@ -166,7 +176,7 @@ class WitsV3Tester:
         """Test tool registry and basic tool functionality."""
         logger.info("🔧 Testing tool functionality...")
 
-        tool_registry = self.system_components.get('tools')
+        tool_registry = self.system_components.get("tools")
         if not tool_registry:
             logger.error("❌ Tool registry not available for testing")
             return False
@@ -204,21 +214,20 @@ class WitsV3Tester:
         """Test memory system functionality."""
         logger.info("🧠 Testing memory system...")
 
-        memory_manager = self.system_components.get('memory')
+        memory_manager = self.system_components.get("memory")
         if not memory_manager:
             logger.error("❌ Memory manager not available for testing")
             return False
 
         try:
             # Test basic memory operations
-            test_memory = f"This is a test memory for the WitsV3 system created at {self.start_time}"
+            test_memory = (
+                f"This is a test memory for the WitsV3 system created at {self.start_time}"
+            )
 
             # Store memory
             segment_id = await memory_manager.add_memory(
-                type="TEST",
-                source="test_runner",
-                content_text=test_memory,
-                importance=0.7
+                type="TEST", source="test_runner", content_text=test_memory, importance=0.7
             )
             logger.info(f"✅ Memory storage test passed - ID: {segment_id}")
 
@@ -266,7 +275,7 @@ class WitsV3Tester:
         for test_name, test_func in tests:
             logger.info(f"\n{'='*50}")
             logger.info(f"Running: {test_name}")
-            logger.info('='*50)
+            logger.info("=" * 50)
 
             try:
                 if await test_func():
@@ -280,7 +289,7 @@ class WitsV3Tester:
         # Summary
         logger.info(f"\n{'='*50}")
         logger.info("TEST SUMMARY")
-        logger.info('='*50)
+        logger.info("=" * 50)
         logger.info(f"Passed: {passed_tests}/{total_tests}")
 
         if passed_tests == total_tests:
@@ -290,11 +299,16 @@ class WitsV3Tester:
             logger.error(f"❌ {total_tests - passed_tests} tests failed")
             return False
 
+
 async def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(description="WitsV3 Non-Interactive Test Runner")
-    parser.add_argument("--mode", choices=["basic", "tools", "memory", "all"],
-                        default="all", help="Test mode (default: all)")
+    parser.add_argument(
+        "--mode",
+        choices=["basic", "tools", "memory", "all"],
+        default="all",
+        help="Test mode (default: all)",
+    )
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
 
     args = parser.parse_args()
@@ -315,6 +329,7 @@ async def main():
     except Exception as e:
         logger.error(f"Unhandled exception: {e}")
         return 1
+
 
 if __name__ == "__main__":
     # Create logs directory if it doesn't exist

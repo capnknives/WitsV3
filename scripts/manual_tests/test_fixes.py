@@ -11,11 +11,13 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+
 async def test_think_tool():
     """Test think tool with empty parameters"""
     print("🧪 Testing think tool...")
     try:
         from core.tool_registry import ThinkTool
+
         tool = ThinkTool()
 
         # Test with empty parameters (should not fail)
@@ -30,6 +32,7 @@ async def test_think_tool():
     except Exception as e:
         print(f"❌ Think tool test failed: {e}")
         return False
+
 
 def test_personality_system():
     """Test personality system loading"""
@@ -52,11 +55,12 @@ def test_personality_system():
         print(f"❌ Personality system test failed: {e}")
         return False
 
+
 def test_control_center_recognition():
     """Test if control center has Richard Elliot recognition"""
     print("🧪 Testing control center recognition...")
     try:
-        with open("agents/wits_control_center_agent.py", 'r') as f:
+        with open("agents/wits_control_center_agent.py", "r") as f:
             content = f.read()
 
         if "richard elliot" in content.lower() and "creator" in content.lower():
@@ -69,6 +73,7 @@ def test_control_center_recognition():
     except Exception as e:
         print(f"❌ Control center test failed: {e}")
         return False
+
 
 async def main():
     """Run all tests"""
@@ -110,6 +115,7 @@ async def main():
         print("⚠️  Some issues remain, but core fixes are applied")
 
     return passed == total
+
 
 if __name__ == "__main__":
     try:

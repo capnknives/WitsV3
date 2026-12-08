@@ -21,20 +21,17 @@ class TestValidationTool(BaseTool):
     def __init__(self):
         super().__init__(
             name="test_validation",
-            description="A test tool to demonstrate enhanced argument validation"
+            description="A test tool to demonstrate enhanced argument validation",
         )
 
-    async def execute(self, name: str, age: int, email: str = "test@example.com", active: bool = True) -> Dict[str, Any]:
+    async def execute(
+        self, name: str, age: int, email: str = "test@example.com", active: bool = True
+    ) -> Dict[str, Any]:
         """Execute the test tool with validated arguments."""
         return {
             "success": True,
             "message": f"Processed user {name}, age {age}, email {email}, active: {active}",
-            "validated_data": {
-                "name": name,
-                "age": age,
-                "email": email,
-                "active": active
-            }
+            "validated_data": {"name": name, "age": age, "email": email, "active": active},
         }
 
     def get_schema(self) -> Dict[str, Any]:
@@ -46,27 +43,22 @@ class TestValidationTool(BaseTool):
                     "type": "string",
                     "description": "User name",
                     "minLength": 2,
-                    "maxLength": 50
+                    "maxLength": 50,
                 },
-                "age": {
-                    "type": "integer",
-                    "description": "User age",
-                    "minimum": 0,
-                    "maximum": 150
-                },
+                "age": {"type": "integer", "description": "User age", "minimum": 0, "maximum": 150},
                 "email": {
                     "type": "string",
                     "description": "User email address",
                     "pattern": r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$",
-                    "default": "test@example.com"
+                    "default": "test@example.com",
                 },
                 "active": {
                     "type": "boolean",
                     "description": "Whether the user is active",
-                    "default": True
-                }
+                    "default": True,
+                },
             },
-            "required": ["name", "age"]
+            "required": ["name", "age"],
         }
 
 
@@ -165,9 +157,11 @@ async def test_tool_registry_integration():
     print(f"   Registered tools: {registry.list_tool_names()}")
 
     # Test execution through registry
-    print("\n   Testing execution through registry:")    # Valid execution
+    print("\n   Testing execution through registry:")  # Valid execution
     try:
-        result = await registry.execute_tool_enhanced("test_validation", name="Registry User", age=25)
+        result = await registry.execute_tool_enhanced(
+            "test_validation", name="Registry User", age=25
+        )
         print(f"   Valid execution result: {result.success}")
         print(f"   Execution time: {result.execution_time:.3f}s")
         print(f"   Warnings: {result.warnings}")

@@ -22,12 +22,19 @@ class StreamingErrorContextDemo:
     def __init__(self):
         self.agent_name = "ErrorContextDemo"
 
-    def create_enhanced_error(self, error: str, error_code: str, category: str, severity: str = "medium",
-                             details: Optional[str] = None, stack_trace: Optional[str] = None,
-                             suggested_actions: Optional[List[str]] = None,
-                             context: Optional[Dict[str, Any]] = None,
-                             retry_info: Optional[Dict[str, Any]] = None,
-                             trace_id: Optional[str] = None) -> StreamData:
+    def create_enhanced_error(
+        self,
+        error: str,
+        error_code: str,
+        category: str,
+        severity: str = "medium",
+        details: Optional[str] = None,
+        stack_trace: Optional[str] = None,
+        suggested_actions: Optional[List[str]] = None,
+        context: Optional[Dict[str, Any]] = None,
+        retry_info: Optional[Dict[str, Any]] = None,
+        trace_id: Optional[str] = None,
+    ) -> StreamData:
         """Create an enhanced error stream with comprehensive context."""
         stream_data = StreamData(
             type="error",
@@ -42,14 +49,18 @@ class StreamingErrorContextDemo:
             context=context,
             retry_info=retry_info,
             trace_id=trace_id,
-            correlation_id=f"corr_{trace_id[:8]}" if trace_id else None
+            correlation_id=f"corr_{trace_id[:8]}" if trace_id else None,
         )
         return stream_data
 
-    def create_warning(self, warning: str, severity: str = "low",
-                      suggested_actions: Optional[List[str]] = None,
-                      context: Optional[Dict[str, Any]] = None,
-                      trace_id: Optional[str] = None) -> StreamData:
+    def create_warning(
+        self,
+        warning: str,
+        severity: str = "low",
+        suggested_actions: Optional[List[str]] = None,
+        context: Optional[Dict[str, Any]] = None,
+        trace_id: Optional[str] = None,
+    ) -> StreamData:
         """Create a warning stream with context."""
         stream_data = StreamData(
             type="warning",
@@ -59,43 +70,46 @@ class StreamingErrorContextDemo:
             suggested_actions=suggested_actions,
             context=context,
             trace_id=trace_id,
-            correlation_id=f"corr_{trace_id[:8]}" if trace_id else None
+            correlation_id=f"corr_{trace_id[:8]}" if trace_id else None,
         )
         return stream_data
 
-    def create_thinking(self, thought: str, context: Optional[Dict[str, Any]] = None,
-                       trace_id: Optional[str] = None) -> StreamData:
+    def create_thinking(
+        self, thought: str, context: Optional[Dict[str, Any]] = None, trace_id: Optional[str] = None
+    ) -> StreamData:
         """Create an enhanced thinking stream with context."""
         stream_data = StreamData(
             type="thinking",
             content=thought,
             source=self.agent_name,
             context=context,
-            trace_id=trace_id
+            trace_id=trace_id,
         )
         return stream_data
 
-    def create_action(self, action: str, context: Optional[Dict[str, Any]] = None,
-                     trace_id: Optional[str] = None) -> StreamData:
+    def create_action(
+        self, action: str, context: Optional[Dict[str, Any]] = None, trace_id: Optional[str] = None
+    ) -> StreamData:
         """Create an enhanced action stream with context."""
         stream_data = StreamData(
             type="action",
             content=action,
             source=self.agent_name,
             context=context,
-            trace_id=trace_id
+            trace_id=trace_id,
         )
         return stream_data
 
-    def create_result(self, result: str, context: Optional[Dict[str, Any]] = None,
-                     trace_id: Optional[str] = None) -> StreamData:
+    def create_result(
+        self, result: str, context: Optional[Dict[str, Any]] = None, trace_id: Optional[str] = None
+    ) -> StreamData:
         """Create an enhanced result stream with context."""
         stream_data = StreamData(
             type="result",
             content=result,
             source=self.agent_name,
             context=context,
-            trace_id=trace_id
+            trace_id=trace_id,
         )
         return stream_data
 
@@ -106,78 +120,98 @@ class StreamingErrorContextDemo:
 
         try:
             # Stream thinking with context
-            events.append(self.create_thinking(
-                "Starting to process user input...",
-                context={"input_length": len(user_input), "input_preview": user_input[:50]},
-                trace_id=trace_id
-            ))
+            events.append(
+                self.create_thinking(
+                    "Starting to process user input...",
+                    context={"input_length": len(user_input), "input_preview": user_input[:50]},
+                    trace_id=trace_id,
+                )
+            )
 
             # Simulate different error scenarios
             if "error" in user_input.lower():
                 # Demonstrate enhanced error streaming
-                events.append(self.create_enhanced_error(
-                    error="Simulated processing error",
-                    error_code="TEST_ERROR_001",
-                    category="validation",
-                    severity="high",
-                    details=f"Error triggered by user input: {user_input}",
-                    suggested_actions=["Try a different input", "Check input format"],
-                    context={"original_input": user_input, "error_location": "input_validation"},
-                    trace_id=trace_id
-                ))
+                events.append(
+                    self.create_enhanced_error(
+                        error="Simulated processing error",
+                        error_code="TEST_ERROR_001",
+                        category="validation",
+                        severity="high",
+                        details=f"Error triggered by user input: {user_input}",
+                        suggested_actions=["Try a different input", "Check input format"],
+                        context={
+                            "original_input": user_input,
+                            "error_location": "input_validation",
+                        },
+                        trace_id=trace_id,
+                    )
+                )
                 return events
 
             elif "timeout" in user_input.lower():
                 # Demonstrate timeout error with retry info
-                events.append(self.create_enhanced_error(
-                    error="Processing timeout",
-                    error_code="TIMEOUT_001",
-                    category="timeout",
-                    severity="medium",
-                    details="Processing took longer than expected",
-                    suggested_actions=["Retry with shorter input", "Try again later"],
-                    retry_info={"max_retries": 3, "current_attempt": 1, "next_retry_in": "30s"},
-                    trace_id=trace_id
-                ))
+                events.append(
+                    self.create_enhanced_error(
+                        error="Processing timeout",
+                        error_code="TIMEOUT_001",
+                        category="timeout",
+                        severity="medium",
+                        details="Processing took longer than expected",
+                        suggested_actions=["Retry with shorter input", "Try again later"],
+                        retry_info={"max_retries": 3, "current_attempt": 1, "next_retry_in": "30s"},
+                        trace_id=trace_id,
+                    )
+                )
                 return events
 
             elif "warning" in user_input.lower():
                 # Demonstrate warning with suggestions
-                events.append(self.create_warning(
-                    warning="Input may contain sensitive information",
-                    severity="medium",
-                    suggested_actions=["Review input for sensitive data", "Use anonymized examples"],
-                    context={"detected_patterns": ["email", "phone"], "confidence": 0.8},
-                    trace_id=trace_id
-                ))
+                events.append(
+                    self.create_warning(
+                        warning="Input may contain sensitive information",
+                        severity="medium",
+                        suggested_actions=[
+                            "Review input for sensitive data",
+                            "Use anonymized examples",
+                        ],
+                        context={"detected_patterns": ["email", "phone"], "confidence": 0.8},
+                        trace_id=trace_id,
+                    )
+                )
 
             # Stream action
-            events.append(self.create_action(
-                "Processing input successfully",
-                context={"processing_stage": "main", "input_type": "text"},
-                trace_id=trace_id
-            ))
+            events.append(
+                self.create_action(
+                    "Processing input successfully",
+                    context={"processing_stage": "main", "input_type": "text"},
+                    trace_id=trace_id,
+                )
+            )
 
             # Stream result
-            events.append(self.create_result(
-                f"Successfully processed: {user_input}",
-                context={"output_length": len(user_input) * 2, "processing_time": "0.1s"},
-                trace_id=trace_id
-            ))
+            events.append(
+                self.create_result(
+                    f"Successfully processed: {user_input}",
+                    context={"output_length": len(user_input) * 2, "processing_time": "0.1s"},
+                    trace_id=trace_id,
+                )
+            )
 
         except Exception as e:
             # Demonstrate exception handling with full context
-            events.append(self.create_enhanced_error(
-                error=f"Unexpected error: {str(e)}",
-                error_code="UNEXPECTED_ERROR",
-                category="execution",
-                severity="critical",
-                details=f"Exception occurred while processing: {user_input}",
-                stack_trace=traceback.format_exc(),
-                suggested_actions=["Report this error", "Try with simpler input"],
-                context={"input": user_input, "exception_type": type(e).__name__},
-                trace_id=trace_id
-            ))
+            events.append(
+                self.create_enhanced_error(
+                    error=f"Unexpected error: {str(e)}",
+                    error_code="UNEXPECTED_ERROR",
+                    category="execution",
+                    severity="critical",
+                    details=f"Exception occurred while processing: {user_input}",
+                    stack_trace=traceback.format_exc(),
+                    suggested_actions=["Report this error", "Try with simpler input"],
+                    context={"input": user_input, "exception_type": type(e).__name__},
+                    trace_id=trace_id,
+                )
+            )
 
         return events
 
@@ -185,7 +219,9 @@ class StreamingErrorContextDemo:
 def format_stream_data(stream_data: StreamData) -> str:
     """Format stream data for display with enhanced error context."""
     timestamp = stream_data.timestamp.strftime("%H:%M:%S.%f")[:-3]
-    base_msg = f"[{timestamp}] [{stream_data.type.upper()}] {stream_data.source}: {stream_data.content}"
+    base_msg = (
+        f"[{timestamp}] [{stream_data.type.upper()}] {stream_data.source}: {stream_data.content}"
+    )
 
     additional_info = []
 
@@ -258,7 +294,11 @@ def test_enhanced_streaming():
                         print(f"    📋 Error Summary: {error_summary}")
 
                 # Show stack trace for critical errors
-                if stream_data.is_error() and stream_data.severity == "critical" and stream_data.stack_trace:
+                if (
+                    stream_data.is_error()
+                    and stream_data.severity == "critical"
+                    and stream_data.stack_trace
+                ):
                     print(f"    📚 Stack Trace: {stream_data.stack_trace[:100]}...")
 
         except Exception as e:
@@ -282,7 +322,7 @@ def test_error_tracing():
             content="Starting complex operation",
             source="ParentAgent",
             trace_id=trace_id,
-            context={"operation": "complex_task", "step": 1}
+            context={"operation": "complex_task", "step": 1},
         ),
         StreamData(
             type="action",
@@ -290,7 +330,7 @@ def test_error_tracing():
             source="ParentAgent",
             trace_id=trace_id,
             parent_id=parent_id,
-            context={"subprocess": "data_processing", "step": 2}
+            context={"subprocess": "data_processing", "step": 2},
         ),
         StreamData(
             type="error",
@@ -302,8 +342,8 @@ def test_error_tracing():
             error_category="execution",
             severity="high",
             suggested_actions=["Retry with different parameters", "Check input data"],
-            context={"failed_step": "data_validation", "error_count": 1}
-        )
+            context={"failed_step": "data_validation", "error_count": 1},
+        ),
     ]
 
     print("Event correlation chain:")
@@ -331,10 +371,14 @@ def test_error_context_features():
         category="resource",
         severity="high",
         details="Connection timeout after 30 seconds",
-        suggested_actions=["Check network connectivity", "Verify database credentials", "Try again in 5 minutes"],
+        suggested_actions=[
+            "Check network connectivity",
+            "Verify database credentials",
+            "Try again in 5 minutes",
+        ],
         context={"database": "user_data", "timeout": 30, "retry_count": 2},
         retry_info={"max_retries": 5, "current_attempt": 3, "exponential_backoff": True},
-        trace_id=trace_id
+        trace_id=trace_id,
     )
 
     print(format_stream_data(error_stream))
@@ -347,7 +391,7 @@ def test_error_context_features():
         severity="medium",
         suggested_actions=["Monitor system resources", "Consider scaling up"],
         context={"cpu_usage": 85, "memory_usage": 78, "response_time": "2.3s"},
-        trace_id=trace_id
+        trace_id=trace_id,
     )
 
     print(format_stream_data(warning_stream))
@@ -357,7 +401,7 @@ def test_error_context_features():
     thinking_stream = demo.create_thinking(
         "Analyzing user request",
         context={"request_type": "data_analysis", "complexity": "high"},
-        trace_id=trace_id
+        trace_id=trace_id,
     )
     thinking_stream.add_trace_context(trace_id, correlation_id=f"corr_{trace_id[:8]}")
 

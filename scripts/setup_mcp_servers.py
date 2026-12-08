@@ -11,19 +11,24 @@ import asyncio
 import argparse
 from pathlib import Path
 
+
 def print_header(title):
     """Print a formatted header."""
     print("\n" + "=" * 60)
     print(f"{title.center(60)}")
     print("=" * 60 + "\n")
 
+
 def print_step(step_num, total_steps, description):
     """Print a formatted step."""
     print(f"[{step_num}/{total_steps}] {description}...")
 
+
 async def main():
     parser = argparse.ArgumentParser(description="Set up MCP servers for WitsV3")
-    parser.add_argument("--config", default="var/data/mcp_tools.json", help="Path to MCP configuration file")
+    parser.add_argument(
+        "--config", default="var/data/mcp_tools.json", help="Path to MCP configuration file"
+    )
     parser.add_argument("--verbose", "-v", action="store_true", help="Show verbose output")
     args = parser.parse_args()
 
@@ -53,11 +58,7 @@ async def main():
         if args.verbose:
             process = subprocess.Popen(cmd)
         else:
-            process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
-            )
+            process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         return_code = process.wait()
 
@@ -82,7 +83,8 @@ async def main():
 
     try:
         import json
-        with open(config_path, 'r') as f:
+
+        with open(config_path, "r") as f:
             config = json.load(f)
 
         for server in config.get("servers", []):
@@ -109,6 +111,7 @@ async def main():
         print("Or check the logs for more information.")
 
     return 0 if success else 1
+
 
 if __name__ == "__main__":
     sys.exit(asyncio.run(main()))

@@ -170,9 +170,7 @@ class DebugInitializer:
                 check=False,
             )
             if result.returncode == 0:
-                test_count = len(
-                    [line for line in result.stdout.split("\n") if ".py::" in line]
-                )
+                test_count = len([line for line in result.stdout.split("\n") if ".py::" in line])
                 self.log_success(f"✓ Test discovery successful - found {test_count} tests")
             else:
                 self.log_error(f"✗ Test discovery failed: {result.stderr}")
@@ -189,9 +187,7 @@ class DebugInitializer:
             async def check_ollama() -> tuple[bool, str]:
                 async with httpx.AsyncClient() as client:
                     try:
-                        response = await client.get(
-                            "http://localhost:11434/api/tags", timeout=5.0
-                        )
+                        response = await client.get("http://localhost:11434/api/tags", timeout=5.0)
                         if response.status_code == 200:
                             return True, "Connection successful"
                     except Exception as e:
@@ -209,8 +205,7 @@ class DebugInitializer:
     def generate_debug_info(self) -> Dict[str, Any]:
         return {
             "python_version": (
-                f"{sys.version_info.major}.{sys.version_info.minor}."
-                f"{sys.version_info.micro}"
+                f"{sys.version_info.major}.{sys.version_info.minor}." f"{sys.version_info.micro}"
             ),
             "python_executable": sys.executable,
             "working_directory": str(Path.cwd()),

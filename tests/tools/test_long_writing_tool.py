@@ -15,7 +15,14 @@ from core.llm_interface import LLMResponse
 from core.tool_call_guard import normalise_schema, validate
 from core.tool_context import ToolContext, use_tool_context
 from tools import long_writing_tool
-from tools.long_writing_tool import LongWritingTool, parse_outline, section_count, slugify
+from tools.long_writing_tool import (
+    LongWritingTool,
+    parse_notes,
+    parse_outline,
+    section_count,
+    slugify,
+    split_covered,
+)
 
 BRIEF = "A dark story about an AI turning people against each other; humanity loses."
 
@@ -84,7 +91,8 @@ async def test_4500_words_ten_sections_saved_in_order(setup):
     for call in llm.calls:
         assert call["model"] == "resident:8b" and call["think"] is False
         assert call["num_ctx"] == config.ollama_settings.num_ctx
-    assert llm.calls[1]["num_predict"] == 990
+    # Reason: 450 words plus room for the closing COVERED line (480 words, 2.2 tokens each).
+    assert llm.calls[1]["num_predict"] == 1056
     assert "bring the piece to its end" in llm.calls[-1]["messages"][-1].content
     assert "bring the piece to its end" not in llm.calls[5]["messages"][-1].content
 
@@ -342,7 +350,90 @@ async def test_worst_case_prompts_stay_bounded(setup):
     assert result["sections"] == 14 and len(llm.calls) == 15
     for call in llm.calls[1:]:
         prompt = "".join(m.content for m in call["messages"])
-        assert len(prompt) < 7000 and prompt.count("Heading 3:") == 1
+        # Reason: raised from 7,000 for the "already covered" list (at most five lines).
+        assert len(prompt) < 8000 and prompt.count("Heading 3:") == 1
     schema = normalise_schema(LongWritingTool().get_schema())
     assert validate({"title": "War", "brief": "b" * 2001}, schema)
     assert validate({"title": "W" * 121, "brief": BRIEF}, schema)
+
+
+# --- writing quality (notes, covered lines, repeated phrases) ------------------------
+
+STORY_PLAN = """Here is the plan:
+Characters: Mara Voss, a tired moderator; ECHO, the feed algorithm
+Setting: Portland, 2031
+1. The feed: ECHO learns rage sells
+2. The split: neighbours stop speaking
+3. The end: Mara logs off as the city burns"""
+
+
+def test_plan_notes_are_not_sections():
+    assert parse_notes(STORY_PLAN) == [
+        "Characters: Mara Voss, a tired moderator; ECHO, the feed algorithm",
+        "Setting: Portland, 2031",
+    ]
+    assert parse_outline(STORY_PLAN, 3, "T") == [
+        "The feed: ECHO learns rage sells",
+        "The split: neighbours stop speaking",
+        "The end: Mara logs off as the city burns",
+    ]
+
+
+def test_bulleted_character_list_joins_its_note():
+    plan = "**Characters:**\n- Ana: a pilot\n- Bo: her brother\n**Setting:** a station\n"
+    plan += "1. Arrival: they dock\n2. Discovery: a log"
+    assert parse_notes(plan) == ["Characters: Ana: a pilot; Bo: her brother", "Setting: a station"]
+    assert parse_outline(plan, 2, "T") == ["Arrival: they dock", "Discovery: a log"]
+    assert parse_notes("1. A: b\n2. C: d") == []
+
+
+def test_split_covered():
+    assert split_covered("Prose.\nMore.\nCOVERED: Ana docks.") == ("Prose.\nMore.", "Ana docks.")
+    assert split_covered("**Covered:** first\nProse.\ncovered: last") == ("Prose.", "last")
+    assert split_covered("Just prose.") == ("Just prose.", "")
+
+
+def _covered_sections(n: int, words: int = 100) -> list[str]:
+    return [
+        " ".join(f"p{i}w{j}" for j in range(words)) + f"\nCOVERED: event {i} happens"
+        for i in range(1, n + 1)
+    ]
+
+
+async def test_notes_and_covered_lines_reach_later_sections(setup):
+    make, folder, _ = setup
+    llm = ScriptedLLM(STORY_PLAN, _covered_sections(3))
+    result = await make(llm).execute(title="Echo", brief=BRIEF, target_words=1200)
+    assert result["success"] and result["sections"] == 3
+    plan_prompt = llm.calls[0]["messages"][-1].content
+    assert "Characters:" in plan_prompt and "Setting:" in plan_prompt
+    first, third = (llm.calls[n]["messages"][-1].content for n in (1, 3))
+    for prompt in (first, third):
+        assert "Mara Voss" in prompt and "Portland, 2031" in prompt and "COVERED:" in prompt
+    assert "Already covered" not in first
+    assert "- event 1 happens" in third and "- event 2 happens" in third
+    text = (folder / "echo.md").read_text(encoding="utf-8")
+    assert "COVERED" not in text and "event 1 happens" not in text
+    assert result["words"] == 300 and result["repeat_share"] == 0.0
+
+
+async def test_missing_covered_line_adds_nothing(setup):
+    make, _, _ = setup
+    llm = ScriptedLLM(STORY_PLAN, words=100)
+    await make(llm).execute(title="Echo", brief=BRIEF, target_words=1200)
+    prompt = llm.calls[2]["messages"][-1].content
+    assert (
+        "Already covered" not in prompt and "The feed: ECHO learns rage sells (written)" in prompt
+    )
+
+
+async def test_overused_phrases_are_named_for_the_next_section(setup):
+    make, _, _ = setup
+    tic = "the cold blue light flickered again. "
+    sections = [tic * 3 + " ".join(f"a{j}" for j in range(60)), "x " * 80, "y " * 80]
+    llm = ScriptedLLM(STORY_PLAN, sections)
+    result = await make(llm).execute(title="Echo", brief=BRIEF, target_words=1200)
+    second = llm.calls[2]["messages"][-1].content
+    assert "Phrases already used too often" in second and '"cold blue light flickered"' in second
+    assert "Phrases already used too often" not in llm.calls[1]["messages"][-1].content
+    assert result["repeat_share"] > 0.1
