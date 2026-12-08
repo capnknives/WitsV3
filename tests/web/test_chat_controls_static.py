@@ -1,0 +1,80 @@
+"""Static checks for the stop button and the activity line (no JS test runner in this repo)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+STATIC = Path(__file__).resolve().parents[2] / "web" / "static"
+HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write")
+
+
+def _read(name: str) -> str:
+    return (STATIC / name).read_text(encoding="utf-8")
+
+
+def _send_message_source() -> str:
+    """The body of sendMessage in app.js, up to the composer submit listener."""
+    src = _read("app.js")
+    start = src.index("async function sendMessage(text)")
+    return src[start : src.index('$("#composer").addEventListener("submit"', start)]
+
+
+def test_index_loads_chat_activity_before_app():
+    html = _read("index.html")
+    activity = html.index('<script src="/chat-activity.js"></script>')
+    assert activity < html.index('<script src="/app.js"></script>')
+
+
+@pytest.mark.parametrize("sink", HTML_SINKS)
+def test_chat_activity_has_no_html_sinks(sink):
+    assert sink not in _read("chat-activity.js")
+
+
+def test_chat_activity_exposes_one_namespace():
+    src = _read("chat-activity.js")
+    assert "global.WitsActivity = {" in src
+    assert "createActivityLine" in src
+    assert src.count("global.") == 1
+
+
+def test_chat_fetch_gets_abort_signal():
+    body = _send_message_source()
+    assert "new AbortController()" in body
+    call = body[body.index('api("/api/chat"') : body.index("res.body.getReader()")]
+    assert "signal: abort.signal" in call
+
+
+def test_api_helper_passes_options_to_fetch():
+    assert re.search(r"fetch\(path, \{ \.\.\.opts,", _read("app.js"))
+
+
+def test_stopped_note_replaces_server_error_when_aborted():
+    body = _send_message_source()
+    aborted = body.index("if (abort.signal.aborted)")
+    assert aborted < body.index("Can't reach the WITS web server.")
+    assert "addStoppedNote()" in body[aborted:]
+    assert 'el("div", "turn-note", "Stopped.")' in _read("app.js")
+
+
+def test_finally_resets_busy_and_button():
+    body = _send_message_source()
+    tail = body[body.index("} finally {") :]
+    assert "busy = false;" in tail
+    assert "setSendButtonMode(false);" in tail
+
+
+def test_stop_label_and_busy_guards():
+    src = _read("app.js")
+    assert 'running ? "Stop" : "Send"' in src
+    assert 'sendBtn.setAttribute("aria-label", label)' in src
+    assert 'if (!busy) $("#composer").requestSubmit();' in src
+    assert 'aria-label="Send"' in _read("index.html")
+
+
+def test_tool_events_go_through_the_activity_line():
+    body = _send_message_source()
+    assert "WitsActivity.createActivityLine(chatEl" in body
+    assert "activity.addTool(" in body
+    assert "activity.addObservation(" in body
+    assert "addToolChip" not in _read("app.js")
