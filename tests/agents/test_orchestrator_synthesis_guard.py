@@ -216,3 +216,21 @@ def test_no_observations_and_no_codebase_question_passes():
     state = {"goal": "is water wet?", "observations": []}
     assert h._validate_final_answer_synthesis("Yes.", state) is None
     assert h._validate_final_answer_synthesis("", {"goal": "about your codebase"}) is None
+
+
+def test_promise_to_look_is_sent_back_only_when_the_loop_says_no_tool_ran():
+    from core.announced_action import ANNOUNCED_NOT_DONE
+
+    h = _harness()
+    promise = "Let me check my notes now."
+    # Reason: only the native loop sets tool_ok; a state without it is never nudged.
+    assert h._validate_final_answer_synthesis(promise, {"goal": "hi", "observations": []}) is None
+    ran = {"goal": "hi", "observations": [], "tool_ok": True}
+    assert h._validate_final_answer_synthesis(promise, ran) is None
+    state = {"goal": "hi", "observations": [], "tool_ok": False}
+    assert h._validate_final_answer_synthesis(promise, state) == ANNOUNCED_NOT_DONE
+    assert h._validate_final_answer_synthesis("It is 4.", state) is None
+    answer, done = h._resolve_final_answer(promise, state)
+    assert done is False and ANNOUNCED_NOT_DONE in state["observations"][-1]
+    answer, done = h._resolve_final_answer(promise, state)
+    assert done is True and answer == promise

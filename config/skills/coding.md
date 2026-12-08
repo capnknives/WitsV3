@@ -22,5 +22,6 @@ the project's own code, run run_test_suite. Fix what fails and run it again.
 5. Say what was and was not tested. Name the check you ran and its result. If you could
 not run it, say so plainly, and never claim code works when it was not run.
 
-6. Save only when asked. When the owner asks for a file, script, site or project, write
-it with write_file and say where it went. Otherwise put the code in the reply.
+6. Save only when asked. When the owner asks you to save it, put it in a file or folder,
+or names a file, write it with write_file and say where it went. Otherwise put the code in
+the reply, even for a script or a whole program.

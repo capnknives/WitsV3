@@ -119,3 +119,24 @@ def test_tool_events_go_through_the_activity_line():
     assert "activity.addTool(" in body
     assert "activity.addObservation(" in body
     assert "addToolChip" not in _read("app.js")
+
+
+def test_send_waits_for_a_new_chat_in_flight():
+    # Reason: a message sent during POST /api/sessions used the old session id and was
+    # then cleared from the screen (Dec 8 browser check).
+    body = _send_message_source()
+    wait = body.index("if (newChatPending) await newChatPending")
+    assert body.index("busy = true;") < wait < body.index("addUserMsg(text)")
+    assert wait < body.index("session_id: sessionId")
+
+
+def test_new_chat_is_single_flight_and_not_started_mid_turn():
+    src = _read("app.js")
+    start = src.index("function startNewChat()")
+    body = src[start : src.index("async function createNewChat()", start)]
+    assert "if (busy) return Promise.resolve();" in body
+    assert "if (newChatPending) return newChatPending;" in body
+    assert "newChatPending = null;" in body
+    create = src[src.index("async function createNewChat()") :]
+    create = create[: create.index("addEventListener")]
+    assert create.index("sessionId = body.session_id;") < create.index("addAssistantMsg(")

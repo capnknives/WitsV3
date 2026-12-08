@@ -27,12 +27,9 @@ logger = logging.getLogger("WitsV3.Skills")
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent / "config" / "skills"
 LOAD_SKILL = "load_skill"
-# Reason: "first step ... even if you could answer straight away" because the system prompt
-# says to answer directly when it can, and the resident model then never loaded the skill.
 CATALOG_HEADING = (
-    "Skills: when the owner asks for work that fits one of these, your first step is to "
-    "call load_skill with its name, even if you could answer straight away; then follow "
-    "what it returns. A question about the topic is not work."
+    "Skills: before starting work that fits one of these, call load_skill with its name "
+    "and follow what it returns."
 )
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 DESCRIPTION_CHARS = 160

@@ -55,11 +55,16 @@ def _system(llm, call: int = 0) -> str:
     return llm.calls[call]["messages"][0].content
 
 
-async def _turn(registry, replies, message="write a script that counts words"):
+async def _turn(registry, replies, message="write a script that counts words", events=None):
     llm = _LLM(replies)
     orch = NativeToolOrchestrator("native", WitsV3Config(), llm, None, registry)
-    _ = [e async for e in orch.run(message, user_role="owner")]
+    seen = [e async for e in orch.run(message, user_role="owner")]
+    if events is not None:
+        events.extend(seen)
     return llm
+
+
+_PRELOAD = ("load_skill", {"skill": "coding"})
 
 
 def test_load_skill_is_in_the_default_always_tier():
@@ -92,10 +97,67 @@ async def test_load_skill_call_runs_and_its_text_reaches_the_model():
     args = {"skill": "coding"}
     call = LLMResponse(content="", tool_calls=[{"name": "load_skill", "arguments": args}])
     registry = _Registry()
-    llm = await _turn(registry, [call, LLMResponse(content="def main(): ...")])
+    # A question, so code does not preload the skill and the only call is the model's.
+    question = "how should a script be laid out?"
+    llm = await _turn(registry, [call, LLMResponse(content="def main(): ...")], question)
     assert registry.executed == [("load_skill", args)]
     tool_msgs = [m.content for m in llm.calls[-1]["messages"] if m.role == "tool"]
     assert any("Structure it." in m for m in tool_msgs)
+
+
+@pytest.mark.asyncio
+async def test_code_request_loads_the_coding_skill_before_the_first_model_call():
+    registry, events = _Registry(), []
+    message = "write a python script that counts the words in every .txt file in a folder"
+    llm = await _turn(registry, [LLMResponse(content="def main(): ...")], message, events)
+    assert registry.executed == [_PRELOAD] and len(llm.calls) == 1
+    # The model's first request already holds the call and the skill text that answers it.
+    asked, reply = llm.calls[0]["messages"][-2:]
+    assert asked.role == "assistant"
+    assert asked.tool_calls == [{"function": {"name": "load_skill", "arguments": _PRELOAD[1]}}]
+    assert reply.role == "tool" and "Structure it." in reply.content
+    # Same event as a model-made call, so the golden check `tools: [load_skill]` sees it.
+    calls = [e.metadata for e in events if e.type == "tool_call"]
+    assert calls == [{"tool_name": "load_skill", "ok": True}]
+    assert [e.content for e in events if e.type == "result"] == ["def main(): ..."]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "message",
+    [
+        "hello",
+        # Golden owner-odd-numbers-script: a question about code.
+        "What is the proper way to write a small script in python that iterates every odd "
+        "number into a counter from 0 to 20?",
+        # Golden owner-bugreports-feature: a change to WITS, not a script.
+        "please code it in that when I say report this problem, it saves the conversation "
+        "in var\\bugreports so that we can go over the problem later.",
+        # Golden write-long-guide: "python" is a snake here, and the turn is long writing.
+        "Write me a detailed 1500 word beginner's guide to keeping a ball python, save it "
+        "so I can read it later.",
+    ],
+)
+async def test_other_messages_do_not_preload_the_skill(message):
+    registry = _Registry()
+    await _turn(registry, [LLMResponse(content="ok")], message)
+    assert registry.executed == []
+
+
+@pytest.mark.asyncio
+async def test_no_preload_when_load_skill_is_not_offered():
+    registry = _Registry(with_skill=False)
+    llm = await _turn(registry, [LLMResponse(content="ok")])
+    assert registry.executed == []
+    assert [m.role for m in llm.calls[0]["messages"]][-1] == "user"
+
+
+@pytest.mark.asyncio
+async def test_model_may_still_call_load_skill_after_the_preload():
+    again = LLMResponse(content="", tool_calls=[{"name": "load_skill", "arguments": _PRELOAD[1]}])
+    registry = _Registry()
+    await _turn(registry, [again, LLMResponse(content="def main(): ...")])
+    assert registry.executed == [_PRELOAD, _PRELOAD]
 
 
 def test_legacy_path_excludes_load_skill():
