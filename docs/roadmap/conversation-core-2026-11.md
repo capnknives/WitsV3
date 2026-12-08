@@ -55,7 +55,10 @@ reply, call a tool, or load a skill.
    Then the heavy model, on an explicit command or after two failed tool
    rounds, given a short written brief and file paths rather than the whole
    conversation. The heavy step is a provider slot: the local heavy model, or a
-   free cloud model for turns that carry nothing private.
+   free cloud model for turns that carry nothing private. Built so far
+   (December 8): the thinking step only. A failed round is one where the model
+   called at least one tool and no call succeeded; after two of them, or when
+   the message starts with `/think`, thinking is on for the rest of the turn.
 6. **Specialists become skills plus tools.** The instructions of the coding,
    self-repair and writing agents move into skill files loaded on demand. The
    verified-edit pipeline (`core/safe_code_editor.py`) stays as code and is

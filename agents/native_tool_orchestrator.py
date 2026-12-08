@@ -10,6 +10,7 @@ import time
 from typing import Any
 
 from agents.base_orchestrator_agent import BaseOrchestratorAgent
+from agents.native_escalation import ThinkEscalation, accepts_think
 from agents.native_loop_support import (
     MEMORY_FETCH_LIMIT,
     NEVER_RECALLED_TYPES,
@@ -127,6 +128,13 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         session_id: str | None = None,
         **kwargs,
     ):
+        # Reason: C6. A leading /think is the owner's command, not part of the request, so
+        # the model, the tool offer and memory recall all work from the text without it.
+        typed_input = user_input
+        chat_fn = getattr(self.llm_interface, "generate_chat", None)
+        escalation, user_input = ThinkEscalation.from_message(
+            user_input, self.config.conversation.think_escalation, accepts_think(chat_fn)
+        )
         self._load_tool_specs(user_input)
         goal = user_input
         self.current_iteration = 0
@@ -138,7 +146,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             turn.path = "native"
 
         doc_inventory = await self._get_document_inventory()
-        history, current_message = as_sent_history(conversation_history, user_input)
+        # Reason: the stored message is the typed one, so it is matched on the typed text.
+        history, current_message = as_sent_history(conversation_history, typed_input)
         react_state = {
             "goal": goal,
             "context": "",
@@ -162,6 +171,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             "guest_age_band": "teen",
             "guest_personalization_context": kwargs.get("guest_personalization_context", ""),
             "preferred_tool": kwargs.get("preferred_tool", ""),
+            "think_escalation": escalation,
         }
         self._react_state_for_tools = react_state
         # Reason: kept in this turn's state, not on self, so concurrent turns on one
@@ -180,7 +190,6 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         # python tool does, so it never trusts a turn-start snapshot of the sandbox mode.
         react_state["untrusted_gate"] = UntrustedWriteGate(write_gate_enabled(self.config))
 
-        chat_fn = getattr(self.llm_interface, "generate_chat", None)
         if not chat_fn:
             yield self.stream_error(
                 "Native tool calling not supported by LLM interface; use json_react mode."
@@ -219,7 +228,9 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             guard.note_round()
             self.current_iteration = guard.rounds
             try:
-                response = await self._chat(chat_fn, messages, self._ollama_tools_payload())
+                response = await self._chat(
+                    chat_fn, messages, self._ollama_tools_payload(), escalation.active
+                )
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return
@@ -253,6 +264,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                         continue
                     if route.name == FIND_TOOLS:
                         yield self._find_tools(tc, route.arguments, react_state, messages)
+                        react_state["round_ok"] = True
                         continue
                     if route.name in LOOP_TOOLS:
                         # Reason: use_tool must have been unwrapped by now; never hand a
@@ -262,6 +274,12 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                     run = self._run_tool(tc, react_state, messages, route.name, route.arguments)
                     async for event in run:
                         yield event
+                # Reason: C6. round_ok is set only by a call that ran successfully, so a
+                # round of refusals, blocks or tool failures counts as failed.
+                switched = escalation.note_round(react_state.pop("round_ok", False))
+                # Reason: a turn that is stopping with an error makes no further call.
+                if switched and stop_message in (None, OUT_OF_STEPS):
+                    yield self.stream_thinking(escalation.notice)
             else:
                 text = response.content or ""
                 verdict = guard.text_call_verdict(text, has_structured_call=False)
@@ -297,13 +315,21 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         async for event in self._answer_out_of_steps(react_state, messages, chat_fn):
             yield event
 
-    async def _chat(self, chat_fn: Any, messages: list[LLMMessage], tools: Any) -> Any:
-        """One model call with this turn's model and temperature."""
+    async def _chat(
+        self, chat_fn: Any, messages: list[LLMMessage], tools: Any, think: bool = False
+    ) -> Any:
+        """One model call with this turn's model and temperature.
+
+        Reason: ``think`` is sent only when escalated, so the configured default
+        (ollama_settings.think) applies otherwise and callers without the argument work.
+        """
+        extra = {"think": True} if think else {}
         return await chat_fn(
             messages=messages,
             tools=tools,
             model=self._session_model,
             temperature=self.REASONING_TEMPERATURE,
+            **extra,
         )
 
     def _find_tools(
@@ -355,6 +381,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                 observation = f"Tool {tool_name} failed: {e}"
                 ok = False
             yield tool_call_event(self.agent_name, tool_name, ok)
+            # Reason: C6, the loop counts a round as failed when no call sets this.
+            state["round_ok"] = state.get("round_ok", False) or ok
         state["observations"].append(observation)
         yield self.stream_observation(observation)
         # Reason: only the copy sent to the model is wrapped; observations stay bare for
@@ -373,7 +401,9 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             # can then only answer.
             messages.append(LLMMessage(role="user", content=OUT_OF_STEPS))
             try:
-                response = await self._chat(chat_fn, messages, None)
+                escalation = state.get("think_escalation")
+                think = bool(escalation and escalation.active)
+                response = await self._chat(chat_fn, messages, None, think)
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return

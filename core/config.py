@@ -459,6 +459,22 @@ class LongWritingSettings(BaseModel):
     )
 
 
+class ThinkEscalationSettings(BaseModel):
+    """When the native loop turns thinking on for a turn (agents/native_escalation.py)."""
+
+    enabled: bool = Field(
+        default=True,
+        description="Turn thinking on after failed tool rounds, or when a message starts "
+        "with /think; false leaves thinking at ollama_settings.think for every call",
+    )
+    after_failed_rounds: int = Field(
+        default=2,
+        gt=0,
+        description="Tool rounds with no successful call before thinking is turned on "
+        "for the rest of the turn",
+    )
+
+
 class ConversationSettings(BaseModel):
     """Front door choice and per-turn limits for the native tool loop (core/tool_call_guard.py)."""
 
@@ -481,6 +497,7 @@ class ConversationSettings(BaseModel):
     )
     tools: ToolTierSettings = Field(default_factory=ToolTierSettings)
     long_writing: LongWritingSettings = Field(default_factory=LongWritingSettings)
+    think_escalation: ThinkEscalationSettings = Field(default_factory=ThinkEscalationSettings)
     memory_types: list[str] = Field(
         default_factory=lambda: ["USER_FACT"],
         description="Memory segment types the native loop may put in the turn context. "
