@@ -40,6 +40,7 @@ from agents.tool_tiers import (
 from agents.turn_context import bind_turn_if_unbound, guest_tool_context, turn_for
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface, LLMMessage
+from core.long_writing_request import asks_for_long_text
 from core.memory_manager import MemoryManager
 from core.prompt_prefix import build_messages, context_block
 from core.schemas import ConversationHistory
@@ -59,6 +60,9 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
     """Thin tool-calling loop using Ollama /api/chat tools API."""
 
     _ORCHESTRATOR_TOOL_EXCLUDE = frozenset({"intent_analysis", "json_manipulate"})
+    # Reason: C5a. Offered only on turns whose message asks for a long piece, because no
+    # wording stopped the resident model from calling it for plain chat requests.
+    ON_REQUEST_TOOLS = frozenset({"write_long_text"})
 
     def __init__(
         self,
@@ -71,11 +75,19 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         super().__init__(agent_name, config, llm_interface, memory_manager, tool_registry)
         self._load_tool_specs()
 
-    def _load_tool_specs(self) -> None:
-        """Resolve the tool tiers; only the ``always`` tier is sent to the model."""
-        self._specs: TierSpecs = build_tier_specs(
+    def _load_tool_specs(self, user_input: str = "") -> None:
+        """Resolve the tool tiers for a turn; only the ``always`` tier is sent to the model.
+
+        ``ON_REQUEST_TOOLS`` stay out of the payload and the guard schemas unless
+        ``user_input`` asks for them, so with no message (or a plain one) they are hidden.
+        """
+        specs = build_tier_specs(
             self.tool_registry, self._ORCHESTRATOR_TOOL_EXCLUDE, self.config.conversation.tools
         )
+        min_words = self.config.conversation.long_writing.min_words
+        if not asks_for_long_text(user_input, min_words):
+            specs = specs.without(self.ON_REQUEST_TOOLS)
+        self._specs: TierSpecs = specs
         self.available_tools, self._tool_schemas = self._specs.payload, self._specs.schemas
 
     def _ollama_tools_payload(self) -> list[dict[str, Any]]:
@@ -103,7 +115,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         session_id: str | None = None,
         **kwargs,
     ):
-        self._load_tool_specs()
+        self._load_tool_specs(user_input)
         goal = user_input
         self.current_iteration = 0
         # Reason: one resident model, never the router, so no turn can ask for a model the
