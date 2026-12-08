@@ -187,6 +187,19 @@ overlap is the chat stream on the server: U3 adds route and guard outcomes to it
 must be checked against whatever Stage 2 is changing in the same code at the time. `web/server.py`
 and `web/static/app.js` are already over the size rule, so new code goes in new files.
 
+**Notes from December 8** (code checked; the design ideas came from an outside pass and are
+reference, not plan):
+
+- **U3:** `progress_phase` is set in `agents/base_agent.py` and read in `web/static/app.js`,
+  but `_stream_payload` in `web/server.py` drops stream metadata, so it never arrives. A route
+  reject or a turn-guard reject in the native loop sends no stream event at all. The trace
+  contract has to carry both.
+- **U1:** a strict Content-Security-Policy with no inline styles or scripts would break
+  `inbox.html`, `mcp.html`, `personality.html` and `settings.html` as they are today, so it
+  comes after those pages move to files. A test that bans `innerHTML` would fail on
+  `web/static/app.js` (9 uses) until U3 rewrites it, so it needs an allowlist at first. A
+  proposed faint-text colour of `#687387` on `#0a0d13` is 4.1:1, under WCAG AA for body text.
+
 **Gate.** From the phone, away from home Wi-Fi: open WITS, ask a question and open its trace,
 approve a decision in the Inbox, create an agent and revoke it, and find a setting by search.
 No step needs the desk.
