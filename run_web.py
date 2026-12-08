@@ -4,8 +4,13 @@ Web UI entry point for WitsV3.
 
 Starts the full WitsV3 system and serves the browser interface (desktop +
 phone). Run with:  python run_web.py
+
+    python run_web.py --front-door native
+
+--front-door sets conversation.front_door for this run only; config.yaml is not changed.
 """
 
+import argparse
 import asyncio
 import logging
 import os
@@ -175,8 +180,39 @@ def startup_urls(config, port: int, web_token: str) -> tuple[str, str | None]:
     return localhost, f"http://{lan_ip}:{port}/"
 
 
-async def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """Command-line options for the web UI."""
+    parser = argparse.ArgumentParser(description="Start the WitsV3 web UI.")
+    # Reason: same option as scripts/golden_run.py, kept here so the web entry point does
+    # not import the golden-run script.
+    parser.add_argument(
+        "--front-door",
+        choices=("legacy", "native"),
+        default="",
+        help="conversation.front_door for this run only (default: what config.yaml says)",
+    )
+    # Reason: the owner restart (web/owner_controls.py, tools/self_repair_tools.py)
+    # relaunches this script with --restart appended; it must be accepted, and it does nothing.
+    parser.add_argument("--restart", action="store_true", help=argparse.SUPPRESS)
+    return parser
+
+
+def apply_front_door(config, args) -> str:
+    """Set conversation.front_door from --front-door, in memory only; return the value in use.
+
+    Nothing is written to config.yaml. Both restart paths (auto-reload and the owner
+    restart) relaunch with the same command-line arguments, so the choice carries over.
+    """
+    chosen = getattr(args, "front_door", "")
+    if chosen:
+        config.conversation.front_door = chosen
+    return config.conversation.front_door
+
+
+async def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     config = load_config()
+    front_door = apply_front_door(config, args)
     apply_logging_level(config.logging_level)
 
     if not config.web_ui.enabled:
@@ -227,6 +263,8 @@ async def main() -> int:
             qr.print_ascii(invert=True)
         except ImportError:
             pass
+    source = "--front-door, this run only" if args.front_door else "config.yaml"
+    print(f"  Front door:       {front_door} ({source})")
     auto_reload = config.web_ui.auto_reload
     if auto_reload:
         print("  Auto-reload:      ON (editing project source restarts the web UI)")

@@ -29,11 +29,7 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=requirements,
-    entry_points={
-        "console_scripts": [
-            "wits=witsv3.cli:main",
-        ],
-    },
+    # No console script yet: the `wits` command is roadmap item 2.3.
     include_package_data=True,
     package_data={
         "witsv3": ["config/*.yaml"],

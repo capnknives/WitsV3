@@ -149,9 +149,9 @@ ollama_settings:
   num_ctx: 8192
 
   # Model reliability and fallback settings
+  # Only models that are pulled on the PC; qwen2.5-coder:7b is not, so it is not listed.
   fallback_models:
     - qwen3:8b
-    - qwen2.5-coder:7b
   enable_model_fallback: true
   model_failure_threshold: 3
   model_timeout: 300

@@ -409,6 +409,22 @@ opened in a browser. What was added so the owner can measure them in one sitting
 - Cleanup: probe B2 reworded (item 2 above), `langchain*` removed (2.1), C8 parked, the
   README test count brought up to date (2,739 passed on `main`), and the FAISS or
   `sqlite-vec` question recorded as open before 2.8.
+- Added after an outside review the same day: `--front-door native|legacy` on `run_web.py`
+  (this run only, kept across both restart paths), so the browser check runs on the native
+  loop; `ollama_settings.fallback_models` cut to `qwen3:8b`, since `qwen2.5-coder:7b` is not
+  pulled and three timeouts would fall back to a missing model; the `wits` console script in
+  `setup.py` removed, as it pointed at a `witsv3.cli` module that does not exist (the command
+  is 2.3).
+- Found in that review, for later items:
+  - **2.11:** `web/owner_controls.py` relaunches with `os._exit(0)`, which skips the FastAPI
+    shutdown. It has to exit cleanly before 2.8, or SQLite's write-ahead log is left open.
+  - **2.8:** the post-turn memory updates in `web/server.py` (fact promotion and
+    `set_last_task_summary`) run outside the native loop's untrusted-turn write gate. Only the
+    task summary can carry quoted text. Gate or retire them in 2.8.
+- Outside design documents from December 8 (Stage 2-to-3 blueprints, a U0 to U6 UI spec with
+  a Stage 3 contract, and a draft of 30 held-out cases) are kept as reference, not plan.
+  Stage 3 still waits for the Stage 2 gate, and red-team target 8 still needs held-out
+  messages the owner writes.
 
 **Waiting on the owner:** the PC run and the browser check. Nothing above is a measured
 result until the zip comes back. From it: set `written_max_repeat` (0.08 is a first guess),
