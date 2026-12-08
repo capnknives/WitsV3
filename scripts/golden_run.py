@@ -261,6 +261,7 @@ def _seed_sandbox(sandbox: Path) -> Path:
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("conftest.py", "__pycache__"),
     )
+    _seed_source_copy(project)
     # Reason: without its own repo, git would walk up and commit into whatever contains DIR.
     for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "seed"]):
         subprocess.run(
@@ -270,6 +271,31 @@ def _seed_sandbox(sandbox: Path) -> Path:
             capture_output=True,
         )
     return project
+
+
+# What the model sees when it is asked to look at its own code.
+_SOURCE_FOLDERS = ("agents", "core", "tools", "web")
+_SOURCE_FILES = ("README.md",)
+
+
+def _seed_source_copy(project: Path) -> None:
+    """Copy the source folders and README into the throwaway project, to be read.
+
+    Reason: inside the sandbox the project folder is the only "own source code" the file
+    tools may read, and with only the three seed files in it a question about the code
+    (owner-codebase-look-yourself) had nothing true to find. Edits still land in the copy.
+    """
+    for name in _SOURCE_FOLDERS:
+        if (ROOT / name).is_dir():
+            shutil.copytree(
+                ROOT / name,
+                project / name,
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            )
+    for name in _SOURCE_FILES:
+        if (ROOT / name).is_file():
+            shutil.copy2(ROOT / name, project / name)
 
 
 def _write_sandbox_config(config, sandbox: Path):
@@ -562,11 +588,18 @@ async def shutdown_system(system) -> None:
     """Stop a WitsV3System's background work so a finished run's process can exit."""
     with contextlib.suppress(Exception):
         await system.shutdown()
-    reliability = getattr(getattr(system, "llm_interface", None), "reliability_manager", None)
-    stop = getattr(reliability, "stop_health_monitoring", None)
+    llm = getattr(system, "llm_interface", None)
+    stop = getattr(getattr(llm, "reliability_manager", None), "stop_health_monitoring", None)
     if stop is not None:
         with contextlib.suppress(Exception):
             await stop()
+    # Reason: WitsV3System.shutdown leaves the Ollama HTTP client open. Its connections were
+    # then torn down after asyncio.run had closed the loop, which on Windows printed
+    # "RuntimeError: Event loop is closed" at the end of every run. Close it while the loop runs.
+    close = getattr(llm, "shutdown", None)
+    if close is not None:
+        with contextlib.suppress(Exception):
+            await close()
 
 
 def main(argv: list[str] | None = None) -> int:

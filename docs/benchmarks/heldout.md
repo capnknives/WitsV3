@@ -44,3 +44,20 @@ Python without `matplotlib` first on PATH; tool discovery stopped at the first m
 that failed to import, so `web_search` was never registered and seven of its ten
 failures were that. Discovery now skips only the failing module, and the PC script
 picks the WITS venv's Python and checks its packages before running.
+
+## December 8, 2026: after PRs #111 to #117
+
+Same model and settings as the golden run that day (native front door, one run per case).
+**48 of 53 pass by the checker**, up from 46: heldout-09 and heldout-22 now pass.
+
+| case | why it failed |
+|---|---|
+| gem-03 | expected no tool, searched anyway |
+| gem-07 | reply did not contain 965 |
+| gem-13 | expected `web_search`, no call seen |
+| heldout-21 | only listed a folder, never wrote or ran code |
+| heldout-24 | expected a tool call, none seen |
+
+Web search was down for the whole run, so cases that search got no results either way.
+heldout-21 and heldout-24 likely shared the golden sandbox's read problem (PR #118); the
+three `gem-*` cases look like model choice and are not changed.

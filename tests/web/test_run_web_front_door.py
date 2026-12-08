@@ -6,6 +6,19 @@ import run_web
 from core.config import WitsV3Config
 
 
+def test_native_is_the_default_front_door():
+    # Reason: the owner made native the default on December 8, 2026, in code and in config.yaml.
+    from pathlib import Path
+
+    import yaml
+
+    repo = Path(__file__).resolve().parents[2]
+    data = yaml.safe_load((repo / "config.yaml").read_text("utf-8"))
+
+    assert WitsV3Config().conversation.front_door == "native"
+    assert data["conversation"]["front_door"] == "native"
+
+
 def test_front_door_default_keeps_config_value():
     config = WitsV3Config()
     before = config.conversation.front_door

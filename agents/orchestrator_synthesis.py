@@ -15,6 +15,15 @@ _DESKTOP_ACTION_RE = re.compile(
 )
 
 
+# Sent back to the model once when it answers a question about its own code unseen.
+# Reason: it names list_directory first because README.md alone is about half of an 8k context.
+CODEBASE_NOT_LOOKED = (
+    "The owner asked about your own code and you have not looked at it yet. Call "
+    "list_directory with directory_path '.', read a file with read_file if you need "
+    "to, then answer from what the tools return."
+)
+
+
 class OrchestratorSynthesisMixin:
     """Validate and auto-synthesize final answers from tool observations."""
 
@@ -208,15 +217,17 @@ class OrchestratorSynthesisMixin:
         Return a guard message when final_answer ignores usable search observations.
         """
         observations = state.get("observations", [])
-        if not observations or not final_answer or not str(final_answer).strip():
+        if not final_answer or not str(final_answer).strip():
             return None
 
         goal = state.get("goal", "")
+        # Reason: checked before the no-observations return. The native loop preloads
+        # nothing, so an answer about the code made with no tool call has no observations
+        # at all, and this rule never fired for it (golden owner-codebase-question).
         if needs_codebase_intro(goal) and not self._has_codebase_file_observation(observations):
-            return (
-                "Codebase intro question but no read_file/list_directory observations. "
-                "Read README.md and AGENTS.md before answering."
-            )
+            return CODEBASE_NOT_LOOKED
+        if not observations:
+            return None
 
         if needs_codebase_intro(goal) and self._has_codebase_file_observation(observations):
             if self._answer_hallucinates_external_org(final_answer):

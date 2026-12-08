@@ -14,9 +14,12 @@ class LoadSkillTool(BaseTool):
     def __init__(self, library: SkillLibrary | None = None):
         super().__init__(
             name=LOAD_SKILL,
+            # Reason: the old wording never said when; on the resident model a request
+            # to write a script went to other tools and never here (Dec 8 golden run).
             description=(
-                "Load the instructions for a skill listed in the system prompt, by its "
-                "name, before starting work it covers."
+                "Call this first, before any other tool or an answer, when the request "
+                "fits a skill in the system prompt's Skills list. Returns the steps to "
+                "follow."
             ),
         )
         self._library = library
@@ -42,10 +45,12 @@ class LoadSkillTool(BaseTool):
 
         Reason: not ``name``, which callers such as use_tool use for the tool's own name.
         """
+        names = self._skills().names()
+        example = f", e.g. '{names[0]}'" if names else ""
         return {
             "type": "object",
             "properties": {
-                "skill": {"type": "string", "description": "skill name from the catalog"},
+                "skill": {"type": "string", "description": f"its name{example}"},
             },
             "required": ["skill"],
         }

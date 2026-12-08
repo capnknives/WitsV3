@@ -172,9 +172,16 @@ class WebSearchTool(BaseTool):
             errors.append(f"{name}: no results")
 
         logger.error("web_search: all providers failed for %r (%s)", query, "; ".join(errors))
+        # Reason: on December 8 every provider was down (DuckDuckGo HTTP 202, no key) and the
+        # model answered as if it had searched. The error says plainly what to tell the user.
         return {
             "success": False,
-            "error": "All search providers failed or returned no results. " + "; ".join(errors),
+            "error": (
+                "WEB SEARCH FAILED: no provider returned any result ("
+                + "; ".join(errors)
+                + "). Nothing was found on the web. Tell the user the search did not work; "
+                "do not answer from memory as if it were a search result."
+            ),
             "results": [],
         }
 

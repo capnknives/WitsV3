@@ -204,8 +204,12 @@ async def test_all_providers_fail_returns_error(web_search_tool):
         result = await web_search_tool.execute(query="test query")
 
     assert result["success"] is False
-    assert "error" in result
     assert result["results"] == []
+    # The failure names each provider's reason and tells the model not to pretend.
+    assert result["error"].startswith("WEB SEARCH FAILED")
+    assert "ddg_html: HTTP 202" in result["error"]
+    assert "do not answer from memory" in result["error"]
+    assert "provider" not in result
 
 
 @pytest.mark.asyncio

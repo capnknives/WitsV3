@@ -264,7 +264,9 @@ function addUserMsg(text) {
 }
 
 function addAssistantMsg(text, isError = false) {
-  chatEl.appendChild(el("div", `msg assistant${isError ? " error" : ""}`, text));
+  // Reason: replies carry **bold** and `code`; WitsMarkdown builds nodes with textContent only.
+  const node = el("div", `msg assistant${isError ? " error" : ""}`);
+  chatEl.appendChild(WitsMarkdown.renderInto(node, text));
   scrollDown();
 }
 
@@ -754,11 +756,24 @@ document.querySelectorAll(".panel-tabs button").forEach((btn) => {
   });
 });
 
+/* Rebuild a saved turn's activity line (the server sends it with the reply). */
+function replayActivity(events) {
+  if (!Array.isArray(events) || !events.length) return;
+  const activity = WitsActivity.createActivityLine(chatEl);
+  for (const ev of events) {
+    if (ev.type === "observation") activity.addObservation(ev.content, ev.source);
+    else activity.addTool(ev.content);
+  }
+}
+
 function renderChatMessages(messages) {
   chatEl.innerHTML = "";
   for (const m of messages || []) {
     if (m.role === "user") addUserMsg(m.content);
-    else if (m.role === "assistant") addAssistantMsg(m.content);
+    else if (m.role === "assistant") {
+      replayActivity(m.activity);
+      addAssistantMsg(m.content);
+    }
   }
 }
 

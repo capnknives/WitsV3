@@ -84,3 +84,12 @@ async def test_load_skill_returns_the_body_or_names_the_skills():
     missing = await tool.execute(skill="cooking")
     assert missing.startswith("Error:") and "demo" in missing
     assert tool.get_schema()["required"] == ["skill"]
+
+
+def test_load_skill_says_when_to_call_it_and_names_a_real_skill():
+    tool = LoadSkillTool(SkillLibrary([parse_skill(GOOD)]))
+    assert tool.description.startswith("Call this first")
+    assert tool.get_schema()["properties"]["skill"]["description"] == "its name, e.g. 'demo'"
+    empty = LoadSkillTool(SkillLibrary()).get_schema()
+    assert empty["properties"]["skill"]["description"] == "its name"
+    assert "first step" in CATALOG_HEADING and "not work" in CATALOG_HEADING

@@ -81,7 +81,12 @@ an object and `finish_turn` writes nothing.
     reply: required                     # required | optional
 ```
 
-Without a `tools` key the default is `any` when `tools_any_of` is given, `optional`
+`tools_ok: [names]` (December 8, 2026) asks for more than a call: each named tool must
+have at least one call that succeeded, read from the `ok` flag on the native loop's
+`tool_call` events. A run whose events carry no outcome (the old path) is reported as
+unobserved, not failed.
+
+Without a `tools` key the default is `any` when `tools_any_of` or `tools_ok` is given, `optional`
 (any tool or none) when only `forbid_tools` is given, and `none` otherwise; an explicit
 `tools:` value always wins.
 
@@ -221,7 +226,7 @@ after C1a, so C1a merges first. Facts the briefs rest on:
 | `ollama_settings.keep_alive` | `"30m"` | C2a |
 | `ollama_settings.think` | `false` | C2a |
 | `ollama_settings.embedding_on_cpu` | `true` | C2a |
-| `conversation.front_door` | `legacy` (`legacy` or `native`) | C3c |
+| `conversation.front_door` | `native` since December 8, 2026 (was `legacy`; `legacy` or `native`) | C3c |
 | `conversation.max_steps` | `8` | C3a |
 | `conversation.max_identical_calls` | `2` | C3a |
 | `conversation.max_schema_retries` | `1` | C3a |

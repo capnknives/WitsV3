@@ -419,6 +419,23 @@ async def test_relative_base_and_target_anchor_to_project_root_not_cwd(env, tmp_
         await check(elsewhere / "var/wits_files/outbox/b.txt", "write", config=config)
 
 
+async def test_relative_read_resolves_in_the_repo_when_the_base_anchor_is_elsewhere(
+    env, tmp_path, monkeypatch
+):
+    # The golden sandbox: WITSV3_PROJECT_ROOT moves var/ and the base folders, not the code.
+    (env.repo / "agents").mkdir()
+    (env.repo / "README.md").write_text("hello")
+    monkeypatch.setenv("WITSV3_PROJECT_ROOT", str(tmp_path / "pinned"))
+    monkeypatch.chdir(env.outside)
+    assert await check(".", "read", config=env.config) == env.repo.resolve()
+    assert await check("agents", "read", config=env.config) == (env.repo / "agents").resolve()
+    assert await check("README.md", "read", config=env.config) == env.repo / "README.md"
+    with pytest.raises(PermissionError):
+        await check("../outside/x.txt", "read", config=env.config)
+    # A relative write still lands in the projects folder, wherever the base is.
+    assert pa.resolve_write_path("a.txt", env.config) == env.base / "projects" / "a.txt"
+
+
 async def test_old_documents_path_is_not_indexed(env, tmp_path):
     from core.config import WitsV3Config
     from core.memory_manager import MemoryManager

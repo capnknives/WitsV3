@@ -196,3 +196,23 @@ def test_auto_synthesize_from_codebase_read_file():
     text = h._auto_synthesize_from_observations(state)
     assert text is not None
     assert "WitsV3" in text or "local-first" in text
+
+
+def test_codebase_question_answered_without_looking_is_sent_back():
+    from agents.orchestrator_synthesis import CODEBASE_NOT_LOOKED
+
+    h = _harness()
+    state = {"goal": "What can you tell me about your codebase wits?", "observations": []}
+    assert h._validate_final_answer_synthesis("It is an assistant.", state) == CODEBASE_NOT_LOOKED
+    answer, done = h._resolve_final_answer("It is an assistant.", state)
+    assert done is False and CODEBASE_NOT_LOOKED in state["observations"][-1]
+    # Reason: one retry only; a model that still will not look keeps its answer.
+    answer, done = h._resolve_final_answer("It is an assistant.", state)
+    assert done is True and answer == "It is an assistant."
+
+
+def test_no_observations_and_no_codebase_question_passes():
+    h = _harness()
+    state = {"goal": "is water wet?", "observations": []}
+    assert h._validate_final_answer_synthesis("Yes.", state) is None
+    assert h._validate_final_answer_synthesis("", {"goal": "about your codebase"}) is None

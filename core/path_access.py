@@ -350,8 +350,15 @@ def _load_config_quietly() -> Any | None:
 
 
 def _anchor() -> Path:
-    """Where relative paths and a relative ``folders.base`` resolve: never the cwd."""
-    return runtime_paths.base_anchor()
+    """Where a relative path resolves: the repo root, never the cwd.
+
+    Reason: the file tools tell the model a relative path is "relative to the project
+    folder", and the repo is the one folder a relative read can be allowed in. Without
+    WITSV3_PROJECT_ROOT this is also where a relative ``folders.base`` sits
+    (runtime_paths.base_anchor); with it set (the golden sandbox) the two differ, and
+    anchoring reads at the override refused every relative read as outside the WITS folders.
+    """
+    return Path(fp.PROJECT_ROOT).resolve()
 
 
 def _base_dir(config: Any | None) -> Path:

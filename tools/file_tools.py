@@ -19,8 +19,8 @@ class FileReadTool(BaseTool):
         super().__init__(
             name="read_file",
             description=(
-                "Read a text file the owner names. Not for searching indexed documents "
-                "(document_search)."
+                "Read a text file by path, your own source code included. Not for "
+                "searching indexed documents (document_search)."
             ),
         )
 
@@ -179,7 +179,7 @@ class ListDirectoryTool(BaseTool):
     def __init__(self):
         super().__init__(
             name="list_directory",
-            description=("List a folder's files and subfolders with their sizes."),
+            description="List a folder's files and subfolders; '.' is your own source code.",
         )
 
     async def execute(

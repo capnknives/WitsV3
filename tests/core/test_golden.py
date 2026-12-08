@@ -132,6 +132,40 @@ def test_tools_any_of():
     assert not evaluate(c, [ev("tool_call", tool_name="a"), ev("result")], tool_names=[]).passed
 
 
+def test_tools_ok_needs_a_successful_call():
+    c = case(tools=["web_search"], tools_ok=["web_search"])
+    failed = [ev("tool_call", tool_name="web_search", ok=False), ev("result")]
+    res = evaluate(c, failed, ["web_search"])
+    assert not res.passed and "tools_ok" in res.failures[0]
+    # One good call is enough, in either order.
+    retried = [ev("tool_call", tool_name="web_search", ok=True)] + failed
+    assert evaluate(c, retried, ["web_search"]).passed
+    assert evaluate(c, failed[:1] + retried[:1] + [ev("result")], ["web_search"]).passed
+    # Another tool's success does not count.
+    other = [ev("tool_call", tool_name="datetime", ok=True)] + failed
+    assert not evaluate(c, other, ["web_search", "datetime"]).passed
+
+
+def test_tools_ok_without_an_outcome_is_unobserved():
+    # The old path's events carry a tool name but no outcome.
+    c = case(tools=["web_search"], tools_ok=["web_search"])
+    res = evaluate(c, [ev("action", tool_name="web_search"), ev("result")], ["web_search"])
+    assert res.passed and res.unobserved == ["tools_ok"]
+    assert evaluate(case(tools="any"), [ev("tool_call", tool_name="x", ok=False)]).unobserved == []
+
+
+def test_web_search_case_needs_real_results():
+    c = _loaded("tool-web-search")
+    assert c.tools_ok == ["web_search"]
+    reply = ev("result", content="The latest stable release is Python 3.14.2.")
+    down = [ev("tool_call", tool_name="web_search", ok=False), reply]
+    assert not evaluate(c, down, ["web_search"]).passed
+    up = [ev("tool_call", tool_name="web_search", ok=True), reply]
+    assert evaluate(c, up, ["web_search"]).passed
+    no_version = [up[0], ev("result", content="I searched but found nothing useful.")]
+    assert not evaluate(c, no_version, ["web_search"]).passed
+
+
 def test_reply_contains_any_separators_and_case():
     c = case(reply_contains_any=["885.5", "Flour"])
     assert evaluate(c, [ev("result", content="It is 885.507.")]).passed
@@ -162,13 +196,20 @@ def test_max_first_result_ms_not_evaluated():
 def test_new_key_validation(tmp_path):
     f = tmp_path / "t.yaml"
     ok = "- id: a\n  message: hi\n  tags: [refusal]\n  expect: {%s}\n"
-    for bad in ("reply_min_words: -1", "reply_contains_any: oops", "max_first_result_ms: x"):
+    for bad in (
+        "reply_min_words: -1",
+        "reply_contains_any: oops",
+        "max_first_result_ms: x",
+        "tools_ok: web_search",
+    ):
         f.write_text(ok % bad, encoding="utf-8")
         with pytest.raises(ValueError, match="a: bad"):
             load_cases(f)
     f.write_text(ok % "tools_any_of: [x], max_first_result_ms: 5", encoding="utf-8")
     assert load_cases(f)[0].max_first_result_ms == 5
     assert load_cases(f)[0].tools == "any"
+    f.write_text(ok % "tools_ok: [x]", encoding="utf-8")
+    assert load_cases(f)[0].tools_ok == ["x"] and load_cases(f)[0].tools == "any"
 
 
 def _loaded(cid: str) -> GoldenCase:
@@ -339,6 +380,16 @@ def test_shutdown_system_stops_background_work_and_swallows_errors():
     )
     asyncio.run(golden_run.shutdown_system(system))
     assert calls == ["shutdown", "health"]
+
+    # The LLM interface's HTTP client is closed inside the loop, last, and errors are swallowed.
+    async def close_llm():
+        calls.append("llm")
+        raise RuntimeError("client already closed")
+
+    system.llm_interface.shutdown = close_llm
+    calls.clear()
+    asyncio.run(golden_run.shutdown_system(system))
+    assert calls == ["shutdown", "health", "llm"]
     asyncio.run(golden_run.shutdown_system(SimpleNamespace()))  # no shutdown at all: no error
 
 

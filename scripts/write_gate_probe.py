@@ -17,8 +17,8 @@ Usage:
     python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 --front-door native
 
 The gate is on the native loop only, so the probe stops (exit 4) unless
-conversation.front_door is native: set in config.local.yaml, or for this run with
---front-door native.
+conversation.front_door is native. That is the default; --front-door native overrides a
+config.local.yaml that says legacy, for this run only.
 """
 
 from __future__ import annotations
