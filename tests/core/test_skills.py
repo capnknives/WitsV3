@@ -86,10 +86,10 @@ async def test_load_skill_returns_the_body_or_names_the_skills():
     assert tool.get_schema()["required"] == ["skill"]
 
 
-def test_load_skill_says_when_to_call_it_and_names_a_real_skill():
+def test_load_skill_wording_is_plain_because_code_loads_the_skill():
+    # Reason: the stronger "call this first" wording made the resident model reach for
+    # write_file on questions (Dec 8 rerun), so the loop preloads the skill instead.
     tool = LoadSkillTool(SkillLibrary([parse_skill(GOOD)]))
-    assert tool.description.startswith("Call this first")
-    assert tool.get_schema()["properties"]["skill"]["description"] == "its name, e.g. 'demo'"
-    empty = LoadSkillTool(SkillLibrary()).get_schema()
-    assert empty["properties"]["skill"]["description"] == "its name"
-    assert "first step" in CATALOG_HEADING and "not work" in CATALOG_HEADING
+    assert "first" not in tool.description.lower()
+    assert "e.g." not in tool.get_schema()["properties"]["skill"]["description"]
+    assert "first step" not in CATALOG_HEADING and "load_skill" in CATALOG_HEADING

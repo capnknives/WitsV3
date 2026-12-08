@@ -453,6 +453,17 @@ Still to do from the run: rerun after #118 to confirm, then set `written_max_rep
 is a first guess), check the refusal and recipe cases, and decide what leaves the system
 prompt (`prompt-audit-2026-12.md`). Web search needs a Tavily key on the PC.
 
+**Rerun after PR 118 (December 8, `main` at `d6b1a28`):** golden 62 of 67, held-out 47 of
+53, probes clean. The sandbox and follow-up fixes held (three cases went from 0/3 to 3/3),
+but `owner-odd-numbers-script` and `owner-bugreports-feature` fell to 0/3: the stronger
+"call load_skill first" wording made the model call `write_file` instead, and
+`code-skill-structured` still never loaded the skill. So code decides here too. The next
+PR puts the wording back, has the native loop load the coding skill itself for a code
+request, refuses `write_file` for a how-to question or a request to change WITS, sends a
+reply that only promises to look back once (heldout-22), and fixes a New chat race in the
+web UI. Tables in `docs/benchmarks/golden.md` and `heldout.md`. Still to do: rerun on the
+PC to confirm, and the items listed above.
+
 ### Stage 3 — Harness in, completed (1 week)
 
 The rest of Phase 2: memory and document tools, resources and prompts,

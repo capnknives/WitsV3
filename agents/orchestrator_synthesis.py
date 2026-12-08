@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from agents.routing_classifier import needs_codebase_intro
+from core.announced_action import ANNOUNCED_NOT_DONE, announces_without_doing
 
 _DESKTOP_ACTION_RE = re.compile(
     r"\b(open|launch|start|run)\b.{0,40}\b("
@@ -226,6 +227,11 @@ class OrchestratorSynthesisMixin:
         # at all, and this rule never fired for it (golden owner-codebase-question).
         if needs_codebase_intro(goal) and not self._has_codebase_file_observation(observations):
             return CODEBASE_NOT_LOOKED
+        # Reason: held-out heldout-22 ended on "Let me check my code now." with no call.
+        # Only the native loop sets tool_ok, so other paths are untouched; the shared
+        # retry counter in _resolve_final_answer makes this fire at most once a turn.
+        if state.get("tool_ok") is False and announces_without_doing(final_answer):
+            return ANNOUNCED_NOT_DONE
         if not observations:
             return None
 

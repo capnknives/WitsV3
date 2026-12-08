@@ -29,6 +29,7 @@ from agents.native_loop_support import (
     tool_call_event,
     tool_reply,
 )
+from agents.routing_classifier import is_code_authoring_request
 from agents.tool_tiers import (
     FIND_TOOLS,
     LOOP_TOOLS,
@@ -40,7 +41,7 @@ from agents.tool_tiers import (
 )
 from agents.turn_context import bind_turn_if_unbound, guest_tool_context, turn_for
 from core.config import WitsV3Config
-from core.file_write_request import file_was_asked_for, unasked_write_reason
+from core.file_write_request import unasked_write_reason, write_refusal
 from core.llm_interface import BaseLLMInterface, LLMMessage
 from core.long_writing_request import asks_for_long_text
 from core.memory_manager import MemoryManager
@@ -66,6 +67,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
     # Reason: C5a. Offered only on turns whose message asks for a long piece, because no
     # wording stopped the resident model from calling it for plain chat requests.
     ON_REQUEST_TOOLS = frozenset({"write_long_text"})
+    # The skill code loads itself for a code request (see _preload_coding_skill).
+    CODING_SKILL = "coding"
 
     def __init__(
         self,
@@ -173,12 +176,16 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             "guest_personalization_context": kwargs.get("guest_personalization_context", ""),
             "preferred_tool": kwargs.get("preferred_tool", ""),
             "think_escalation": escalation,
+            # Reason: set by the first call that runs successfully; while False, a reply
+            # that only promises to look is sent back once (orchestrator_synthesis).
+            "tool_ok": False,
         }
         # Reason: decided by code once per turn, from the stored messages as typed (no
-        # context blocks); write_file is refused when nothing recent mentions a file.
+        # context blocks); write_file is refused when nothing recent mentions a file, for
+        # a how-to question, and for a request to change WITS itself.
         stored = list(conversation_history.messages) if conversation_history else []
         earlier = stored[:-1] if current_message is not None else stored
-        react_state["file_asked"] = file_was_asked_for(user_input, [m.content for m in earlier])
+        react_state["write_refusal"] = write_refusal(user_input, [m.content for m in earlier])
         self._react_state_for_tools = react_state
         # Reason: kept in this turn's state, not on self, so concurrent turns on one
         # orchestrator never see each other's context.
@@ -227,6 +234,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         conv = self.config.conversation
         guard = TurnGuard(conv.max_steps, conv.max_identical_calls, conv.max_schema_retries)
         approvals = ApprovalGate()
+        async for event in self._preload_coding_skill(user_input, react_state, messages):
+            yield event
 
         # Reason: rounds 1..max_steps may run tools and round max_steps+1 may still answer;
         # the guard turns any later tool call into `stop`, so this bound is only a backstop.
@@ -270,7 +279,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                         continue
                     if route.name == FIND_TOOLS:
                         yield self._find_tools(tc, route.arguments, react_state, messages)
-                        react_state["round_ok"] = True
+                        react_state["round_ok"] = react_state["tool_ok"] = True
                         continue
                     if route.name in LOOP_TOOLS:
                         # Reason: use_tool must have been unwrapped by now; never hand a
@@ -321,6 +330,32 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         async for event in self._answer_out_of_steps(react_state, messages, chat_fn):
             yield event
 
+    async def _preload_coding_skill(
+        self, user_input: str, state: dict[str, Any], messages: list[LLMMessage]
+    ):
+        """Load the coding skill before the first model call when the message asks for code.
+
+        Runs the real load_skill through ``_run_tool`` as if the model had called it, so
+        the events, the turn metrics and the messages are those of a model-made call.
+        """
+        # Reason: code decides. No wording made the resident model call load_skill for a
+        # script request, and stronger wording made it call write_file on questions
+        # (Dec 8 rerun). A long-writing turn is skipped: "ball python" is not code.
+        if not is_code_authoring_request(user_input) or asks_for_long_text(
+            user_input, self.config.conversation.long_writing.min_words
+        ):
+            return
+        if LOAD_SKILL not in self._specs.tiers.always or not default_library().get(
+            self.CODING_SKILL
+        ):
+            return
+        call = {"name": LOAD_SKILL, "arguments": {"skill": self.CODING_SKILL}}
+        messages.append(assistant_tool_message("", [call]))
+        async for event in self._run_tool(call, state, messages, LOAD_SKILL, call["arguments"]):
+            yield event
+        # Reason: C6 counts model rounds; the preload is not one.
+        state.pop("round_ok", None)
+
     async def _chat(
         self, chat_fn: Any, messages: list[LLMMessage], tools: Any, think: bool = False
     ) -> Any:
@@ -367,10 +402,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         gate = turn_gate(state)
         block_reason = self._preflight_tool_call(tool_name, tool_args, state)
         block_reason = block_reason or gate.block_reason(tool_name)
-        # Reason: a missing flag (state built by another caller) never blocks a write.
-        block_reason = block_reason or unasked_write_reason(
-            tool_name, state.get("file_asked", True)
-        )
+        # Reason: a missing key (state built by another caller) never blocks a write.
+        block_reason = block_reason or unasked_write_reason(tool_name, state.get("write_refusal"))
         untrusted = is_untrusted_source(tool_name)
         if block_reason:
             observation = block_reason
@@ -393,6 +426,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             yield tool_call_event(self.agent_name, tool_name, ok)
             # Reason: C6, the loop counts a round as failed when no call sets this.
             state["round_ok"] = state.get("round_ok", False) or ok
+            state["tool_ok"] = state.get("tool_ok", False) or ok
         state["observations"].append(observation)
         yield self.stream_observation(observation)
         # Reason: only the copy sent to the model is wrapped; observations stay bare for

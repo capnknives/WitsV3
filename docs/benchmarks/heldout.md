@@ -61,3 +61,17 @@ Same model and settings as the golden run that day (native front door, one run p
 Web search was down for the whole run, so cases that search got no results either way.
 heldout-21 and heldout-24 likely shared the golden sandbox's read problem (PR #118); the
 three `gem-*` cases look like model choice and are not changed.
+
+## Rerun after PR 118 (Dec 8)
+
+Same model and settings, `main` at `d6b1a28`, one run per case. **47 of 53 pass by the
+checker** (was 48). gem-03, gem-07, gem-13, heldout-21 and heldout-24 fail as before.
+
+New failure: heldout-22 ("go look through your own source files and tell me how you decide
+which tool to use"). The reply was "I'll look through my source files... Let me check my
+code now." and the turn ended with no tool call. The look-first guard did not fire because
+"your own source files" was not one of its phrases.
+
+What this PR changes: that phrase now counts as a question about the code, and a reply
+that only promises to look, with no tool run that turn, is sent back to the model once.
+The other changes are listed in `golden.md`. Not measured on the PC yet.

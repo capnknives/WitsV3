@@ -14,6 +14,9 @@ let guestToken = localStorage.getItem("wits_guest_token") || "";
 let guestName = localStorage.getItem("wits_guest_name") || "";
 let isGuest = Boolean(guestToken) && !token;
 let busy = false;
+// Reason: a message sent while POST /api/sessions was in flight went out with the old
+// session id and was then wiped from the screen. sendMessage waits on this promise.
+let newChatPending = null;
 
 function isLocalhost() {
   const h = location.hostname;
@@ -322,6 +325,9 @@ async function sendMessage(text) {
   const abort = new AbortController();
   chatAbort = abort;
   setSendButtonMode(true);
+  // Reason: wait for a New chat in flight, so the message goes to the new session and
+  // is drawn after the screen is cleared. busy is already set, so nothing else sends.
+  if (newChatPending) await newChatPending.catch(() => {});
   addUserMsg(text);
   const activity = WitsActivity.createActivityLine(chatEl, { onChange: scrollDown });
 
@@ -676,7 +682,18 @@ inputEl.addEventListener("blur", () => {
   setTimeout(hideSlashMenu, 120);
 });
 
-async function startNewChat() {
+function startNewChat() {
+  // Reason: a running turn belongs to the current chat (switchSession has the same
+  // guard), and a second click joins the request already in flight.
+  if (busy) return Promise.resolve();
+  if (newChatPending) return newChatPending;
+  newChatPending = createNewChat().finally(() => {
+    newChatPending = null;
+  });
+  return newChatPending;
+}
+
+async function createNewChat() {
   try {
     const res = await api("/api/sessions", { method: "POST" });
     const body = await res.json();

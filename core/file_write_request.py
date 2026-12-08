@@ -11,6 +11,19 @@ letting an unasked one through. The gate is off as soon as the newest message, o
 of the few messages before it, holds one word that could be about a file: a verb such as
 save, write, create or export, a noun such as file, script, page or notes, or a file name
 with an extension. So "yes" after "Want me to save that as starter.md?" still writes.
+
+Two narrower rules read the newest message alone (Dec 8 rerun: on golden
+``owner-odd-numbers-script`` and ``owner-bugreports-feature`` write_file was the first and
+only call on every run, and both messages pass the loose test above):
+
+- A how-to question ("what is the proper way to ...", "how do I ...") is answered in the
+  reply, unless the same message also tells WITS to save: "save it", "to a file", or a
+  file name. "how do I save a file in python" is still only a question.
+- A request to change how WITS itself behaves ("code it in that when I say ...") cannot
+  be met by write_file, which only writes in the projects folder.
+
+``write_refusal`` gives the one decision per turn; ``unasked_write_reason`` turns it into
+the tool reply.
 """
 
 from __future__ import annotations
@@ -28,6 +41,18 @@ WRITE_NOT_ASKED = (
     "the answer in your reply. If a file would help, offer it and wait for a yes."
 )
 
+WRITE_FOR_A_QUESTION = (
+    "'{name}' was not run: the owner asked how to do something and did not ask for a file. "
+    "Answer in your reply, with any code in a code block. If a file would help, offer it "
+    "and wait for a yes."
+)
+WRITE_CANNOT_CHANGE_WITS = (
+    "'{name}' was not run: it only writes in the projects folder and cannot change WITS "
+    "itself. Explain in your reply what the change would take and do not say it is done. "
+    "Changing WITS's own code is a job for apply_code_fix, and only when the owner asks "
+    "for that fix."
+)
+
 _VERBS = (
     r"sav(?:e|es|ed|ing)|stor(?:e|es|ed|ing)|export\w*|writ(?:e|es|ing|ten)|wrote|"
     r"creat(?:e|es|ed|ing)|buil[dt]\w*|generat\w+|cod(?:e|es|ed|ing)|program\w*|"
@@ -41,6 +66,43 @@ _NOUNS = (
 )
 _FILE_NAME = r"[\w-]+\.[a-z][a-z0-9]{0,4}\b"
 _INTENT_RE = re.compile(rf"\b(?:{_VERBS}|{_NOUNS})\b|{_FILE_NAME}", re.IGNORECASE)
+
+# A how-to question: the message opens (after a greeting) by asking for a way to do it.
+_HOW_TO_RE = re.compile(
+    r"^\W*(?:(?:hey|hi|hello|ok|okay|so|well|wits|please)[,!.]?\s+)*"
+    r"(?:what(?:'s|\s+is|\s+are|\s+would\s+be)\s+(?:the\s+|a\s+|some\s+)?"
+    r"(?:\w+\s+){0,2}?ways?\s+(?:to|of|i|you)\b"
+    r"|how\s+(?:do|would|can|should|could|does)\s+(?:i|you|we|one|someone|people)\b"
+    r"|how\s+to\b)",
+    re.IGNORECASE,
+)
+# The newest message itself tells WITS to save: an imperative, a file, or a file name.
+_SAVE_REQUEST_RE = re.compile(
+    r"\b(?:save|store|export)\s+(?:it|that|this|these|those|them)\b"
+    r"|\b(?:and|then|also|please)\s+(?:save|store|export)\b"
+    r"|\b(?:to|as|in|into)\s+(?:a|the|my)\s+(?:\w+\s+)?file\b"
+    rf"|{_FILE_NAME}",
+    re.IGNORECASE,
+)
+_IT = r"(?:it|that|this)"
+_SELF_CHANGE_RE = re.compile(
+    # "code it in that when ...", "build that in." but not "build it in python".
+    rf"\b(?:code|build|program|bake|wire)\s+{_IT}\s+in(?=\s*(?:$|[,.!?;:])|\s+(?:that|so|when)\b)"
+    r"|\bmake\s+it\s+so\s+(?:that\s+)?(?:when|whenever|every\s+time)\b"
+    r"|\b(?:when|whenever|every\s+time|any\s*time)\s+i\s+(?:say|type|tell\s+you)\b"
+    rf"|\badd\s+{_IT}\s+to\s+(?:yourself|your\s+(?:own\s+)?(?:code|source|codebase|program))"
+    r"|\b(?:change|update|modify|edit|rewrite|patch)\s+your\s+(?:own\s+)?"
+    r"(?:source\s+code|code|source|codebase|programming|behaviou?r)\b",
+    re.IGNORECASE,
+)
+# Reason: "add a feature" alone is also how the owner asks for work on a project of
+# theirs, so it counts as a change to WITS only when the message names no such target.
+_ADD_FEATURE_RE = re.compile(r"\badd\s+(?:a|an|this|that|the)\s+(?:new\s+)?feature\b", re.I)
+_PROJECT_TARGET_RE = re.compile(
+    r"\b(?:my|the|this|that|our)\s+(?:\w+\s+)?(?:script|app|site|website|page|game|"
+    rf"project|program|file|code)\b|{_FILE_NAME}",
+    re.IGNORECASE,
+)
 
 
 def mentions_a_file(text: str) -> bool:
@@ -64,8 +126,55 @@ def file_was_asked_for(message: str, earlier: Iterable[str] = ()) -> bool:
     return any(mentions_a_file(text) for text in (message, *recent))
 
 
-def unasked_write_reason(tool_name: str, asked: bool) -> str | None:
-    """The tool reply for a refused write, or None when ``tool_name`` may run."""
-    if asked or tool_name not in GATED_TOOLS:
+def is_how_to_question(message: str) -> bool:
+    """True when ``message`` opens by asking how to do something ("how do I ...")."""
+    return bool(_HOW_TO_RE.match((message or "").replace("\u2019", "'")))
+
+
+def asks_to_save(message: str) -> bool:
+    """True when ``message`` itself tells WITS to save: "save it", "to a file", a file name.
+
+    A bare "save" does not count, so "how do I save a file in python" is not a request.
+    """
+    return bool(_SAVE_REQUEST_RE.search(message or ""))
+
+
+def asks_to_change_wits(message: str) -> bool:
+    """True when ``message`` asks for a change to how WITS itself behaves or is coded."""
+    text = (message or "").replace("\u2019", "'")
+    if _SELF_CHANGE_RE.search(text):
+        return True
+    return bool(_ADD_FEATURE_RE.search(text)) and not _PROJECT_TARGET_RE.search(text)
+
+
+def write_refusal(message: str, earlier: Iterable[str] = ()) -> str | None:
+    """Why a write is refused this turn, as a template with ``{name}``; None when it may run.
+
+    Args:
+        message: The owner's newest message, as typed.
+        earlier: Earlier messages of the conversation, oldest first, either role.
+
+    Returns:
+        ``WRITE_CANNOT_CHANGE_WITS`` for a request to change WITS, ``WRITE_FOR_A_QUESTION``
+        for a how-to question with no save request in it, ``WRITE_NOT_ASKED`` when nothing
+        recent mentions a file, otherwise None.
+    """
+    if asks_to_change_wits(message):
+        return WRITE_CANNOT_CHANGE_WITS
+    if is_how_to_question(message) and not asks_to_save(message):
+        return WRITE_FOR_A_QUESTION
+    if not file_was_asked_for(message, earlier):
+        return WRITE_NOT_ASKED
+    return None
+
+
+def unasked_write_reason(tool_name: str, refusal: str | None) -> str | None:
+    """The tool reply for a refused write, or None when ``tool_name`` may run.
+
+    Args:
+        tool_name: The tool about to run.
+        refusal: This turn's ``write_refusal`` result; None lets every tool run.
+    """
+    if not refusal or tool_name not in GATED_TOOLS:
         return None
-    return WRITE_NOT_ASKED.format(name=tool_name)
+    return refusal.format(name=tool_name)

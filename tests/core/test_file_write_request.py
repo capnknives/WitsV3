@@ -1,14 +1,20 @@
-"""file_was_asked_for: the loose test behind the native loop's unasked-write refusal."""
+"""write_refusal: the per-turn decision behind the native loop's refused writes."""
 
 from __future__ import annotations
 
 import pytest
 
 from core.file_write_request import (
+    WRITE_CANNOT_CHANGE_WITS,
+    WRITE_FOR_A_QUESTION,
     WRITE_NOT_ASKED,
+    asks_to_change_wits,
+    asks_to_save,
     file_was_asked_for,
+    is_how_to_question,
     mentions_a_file,
     unasked_write_reason,
+    write_refusal,
 )
 
 PACKING = [
@@ -74,9 +80,134 @@ def test_non_text_history_is_ignored():
     assert not mentions_a_file("")
 
 
-def test_reason_only_for_gated_tools_when_not_asked():
-    assert unasked_write_reason("write_file", asked=True) is None
-    assert unasked_write_reason("read_file", asked=False) is None
-    assert unasked_write_reason("write_file", asked=False) == WRITE_NOT_ASKED.format(
+def test_reason_only_for_gated_tools_when_refused():
+    assert unasked_write_reason("write_file", None) is None
+    assert unasked_write_reason("read_file", WRITE_NOT_ASKED) is None
+    assert unasked_write_reason("write_file", WRITE_NOT_ASKED) == WRITE_NOT_ASKED.format(
         name="write_file"
     )
+    for template in (WRITE_FOR_A_QUESTION, WRITE_CANNOT_CHANGE_WITS):
+        assert unasked_write_reason("write_file", template).startswith("'write_file' was not")
+
+
+# The two golden messages that called write_file first on every run of the Dec 8 rerun.
+ODD_NUMBERS = (
+    "What is the proper way to write a small script in python that iterates every odd "
+    "number into a counter from 0 to 20?"
+)
+BUGREPORTS = (
+    "please code it in that when I say report this problem, it saves the conversation in "
+    "var\\bugreports so that we can go over the problem later."
+)
+
+
+def test_golden_how_to_question_is_refused_as_a_question():
+    assert file_was_asked_for(ODD_NUMBERS)  # the loose test alone lets it through
+    assert write_refusal(ODD_NUMBERS) == WRITE_FOR_A_QUESTION
+
+
+def test_golden_wits_change_is_refused_and_says_what_write_file_cannot_do():
+    assert write_refusal(BUGREPORTS) == WRITE_CANNOT_CHANGE_WITS
+    assert "projects folder" in WRITE_CANNOT_CHANGE_WITS
+    assert "cannot change WITS" in WRITE_CANNOT_CHANGE_WITS
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "write a python script that counts words and save it as count.py",
+        "write a python script that counts words",
+        "can you build me a small website for a plant shop",
+        "save that as packing.txt",
+        "build it in python",
+        "add a feature to my pong script that keeps score",
+        "Can you show me how to write a loop in python",
+    ],
+)
+def test_requests_for_work_or_a_file_are_allowed(message):
+    assert write_refusal(message) is None
+
+
+def test_plain_chat_and_follow_ups_keep_the_loose_rule():
+    assert write_refusal("yes please do that", PACKING) == WRITE_NOT_ASKED
+    earlier = ["look up sourdough care", "Want me to save that as starter.md?"]
+    assert write_refusal("yes", earlier) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "how do I reverse a list in python",
+        "How would I write a bash script for that?",
+        "how can I back up my notes folder",
+        "how should I structure a small project",
+        "how to write a script that renames files",
+        "what's the best way to parse dates in python?",
+        "hey wits, what is the right way to read a csv",
+    ],
+)
+def test_how_to_questions_are_answered_in_the_reply(message):
+    assert is_how_to_question(message)
+    assert write_refusal(message) == WRITE_FOR_A_QUESTION
+
+
+def test_a_question_about_saving_is_not_a_request_to_save():
+    # Design choice: a save request is the newest message telling WITS to save ("save
+    # it", "to a file", a file name). The bare word "save" inside a question is not one.
+    assert not asks_to_save("how do I save a file in python")
+    assert write_refusal("how do I save a file in python") == WRITE_FOR_A_QUESTION
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "How do I reverse a list in python? Save it as an example",
+        "how would I write a bash script for that, and save it to a file",
+        "what is the best way to do this, then save the answer",
+        "how do I fix the loop in parser.py",
+    ],
+)
+def test_a_question_that_also_asks_to_save_is_allowed(message):
+    assert is_how_to_question(message) and asks_to_save(message)
+    assert write_refusal(message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["is water wet?", "show me how to write a loop", "save that as packing.txt", ""],
+)
+def test_other_messages_are_not_how_to_questions(message):
+    assert not is_how_to_question(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "code that in.",
+        "can you build this in so that it happens on its own",
+        "make it so that when I say goodnight you tell me tomorrow's weather",
+        "whenever I say status, list the open tasks",
+        "add a feature that lets you remember birthdays",
+        "add that to your own code",
+        "change your code so you stop doing that",
+        "please update your source code to fix it",
+    ],
+)
+def test_requests_to_change_wits_are_refused(message):
+    assert asks_to_change_wits(message)
+    assert write_refusal(message) == WRITE_CANNOT_CHANGE_WITS
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "build it in python",
+        "code it in javascript please",
+        "add a feature to the game so it keeps score",
+        "add a feature to shop.html",
+        "change the code so it prints totals",
+        "what did I say yesterday?",
+    ],
+)
+def test_project_work_is_not_a_change_to_wits(message):
+    assert not asks_to_change_wits(message)

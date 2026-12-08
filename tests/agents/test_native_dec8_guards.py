@@ -7,6 +7,7 @@ import pytest
 
 from agents.native_tool_orchestrator import NativeToolOrchestrator
 from agents.orchestrator_synthesis import CODEBASE_NOT_LOOKED
+from core.announced_action import ANNOUNCED_NOT_DONE
 from core.config import WitsV3Config
 from core.llm_interface import LLMResponse
 from core.schemas import ConversationHistory
@@ -134,3 +135,80 @@ async def test_plain_chat_is_not_sent_back():
     events, llm, _ = await _turn("is water wet?", [LLMResponse(content="Yes.")])
     assert len(llm.calls) == 1
     assert [e.content for e in events if e.type == "result"] == ["Yes."]
+
+
+# --- Dec 8 rerun: saves for questions and WITS changes, and announce-then-stop ---
+
+
+@pytest.mark.asyncio
+async def test_write_for_a_how_to_question_is_refused():
+    question = (
+        "What is the proper way to write a small script in python that iterates every odd "
+        "number into a counter from 0 to 20?"
+    )
+    replies = [_WRITE, LLMResponse(content="for n in range(1, 21, 2): counter += n")]
+    events, llm, registry = await _turn(question, replies)
+    assert registry.executed == [] and not [e for e in events if e.type == "tool_call"]
+    assert "asked how to do something" in _tool_replies(llm)[0]
+    assert [e.type for e in events][-1] == "result"
+
+
+@pytest.mark.asyncio
+async def test_write_for_a_change_to_wits_is_refused():
+    request = (
+        "please code it in that when I say report this problem, it saves the conversation "
+        "in var\\bugreports so that we can go over the problem later."
+    )
+    replies = [_WRITE, LLMResponse(content="That needs a change to my code.")]
+    events, llm, registry = await _turn(request, replies)
+    assert registry.executed == []
+    assert "cannot change WITS itself" in _tool_replies(llm)[0]
+    assert [e.content for e in events if e.type == "result"] == ["That needs a change to my code."]
+
+
+@pytest.mark.asyncio
+async def test_promise_to_look_with_no_tool_call_is_sent_back_once():
+    replies = [
+        LLMResponse(content="Let me check the folder now."),
+        _call("list_directory", {"directory_path": "."}),
+        LLMResponse(content="It holds agents, core, tools and web."),
+    ]
+    events, llm, registry = await _turn("what folders are in there?", replies)
+    assert registry.executed == ["list_directory"]
+    assert llm.calls[1][-1].role == "user" and ANNOUNCED_NOT_DONE in llm.calls[1][-1].content
+    results = [e.content for e in events if e.type == "result"]
+    assert results == ["It holds agents, core, tools and web."]
+
+
+@pytest.mark.asyncio
+async def test_a_second_promise_is_accepted_so_the_turn_cannot_loop():
+    replies = [LLMResponse(content="Let me check."), LLMResponse(content="I will look now.")]
+    events, llm, registry = await _turn("what folders are in there?", replies)
+    assert registry.executed == [] and len(llm.calls) == 2
+    assert [e.content for e in events if e.type == "result"] == ["I will look now."]
+
+
+@pytest.mark.asyncio
+async def test_promise_after_a_tool_ran_is_not_sent_back():
+    replies = [
+        _call("list_directory", {"directory_path": "."}),
+        LLMResponse(content="I'll look at the rest later."),
+    ]
+    events, llm, _ = await _turn("what folders are in there?", replies)
+    assert len(llm.calls) == 2
+    assert [e.content for e in events if e.type == "result"] == ["I'll look at the rest later."]
+
+
+@pytest.mark.asyncio
+async def test_heldout_22_own_source_files_counts_as_a_question_about_the_code():
+    # Held-out heldout-22: "your own source files" now makes the look-first guard fire.
+    replies = [
+        LLMResponse(content="I'll look through my source files. Let me check my code now."),
+        _call("list_directory", {"directory_path": "."}),
+        LLMResponse(content="WitsV3 picks tools in agents/tool_tiers.py."),
+    ]
+    question = "go look through your own source files and tell me how you decide which tool to use"
+    events, llm, registry = await _turn(question, replies)
+    assert registry.executed == ["list_directory"]
+    assert CODEBASE_NOT_LOOKED in llm.calls[1][-1].content
+    assert [e.type for e in events][-1] == "result"
