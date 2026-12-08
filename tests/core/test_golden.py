@@ -27,8 +27,8 @@ def case(**kw) -> GoldenCase:
 
 def test_turns_yaml_loads():
     cases = load_cases(TURNS)
-    assert len(cases) == 65
-    assert len({c.id for c in cases}) == 65
+    assert len(cases) == 67
+    assert len({c.id for c in cases}) == 67
     assert sum("follow-up" in c.tags for c in cases) == 7
     assert all(c.history for c in cases if "follow-up" in c.tags)
 
@@ -360,6 +360,12 @@ def test_long_writing_cases():
         assert _loaded(cid).tools == "none", cid
     for cid in ("write-short-named-length", "write-capped-explanation"):
         assert _loaded(cid).tools == "none" and "write_long_text" in _loaded(cid).forbid_tools
+
+
+def test_coding_skill_cases():
+    structured, question = _loaded("code-skill-structured"), _loaded("code-question-no-skill")
+    assert structured.tools == ["load_skill"] and "write_file" in structured.forbid_tools
+    assert question.tools == "none" and "load_skill" in question.forbid_tools
 
 
 def test_written_max_repeat():

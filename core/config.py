@@ -427,6 +427,7 @@ class ToolTierSettings(BaseModel):
             "run_test_suite",
             "python_execute",
             "write_long_text",
+            "load_skill",
             "find_tools",
             "use_tool",
         ],

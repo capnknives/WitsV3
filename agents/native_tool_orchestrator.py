@@ -44,6 +44,7 @@ from core.long_writing_request import asks_for_long_text
 from core.memory_manager import MemoryManager
 from core.prompt_prefix import build_messages, context_block
 from core.schemas import ConversationHistory
+from core.skills import LOAD_SKILL, default_library
 from core.tool_call_guard import OUT_OF_STEPS, TurnGuard
 from core.tool_context import ToolContext, use_tool_context
 from core.turn_metrics import current_turn, record_tool
@@ -89,6 +90,17 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             specs = specs.without(self.ON_REQUEST_TOOLS)
         self._specs: TierSpecs = specs
         self.available_tools, self._tool_schemas = self._specs.payload, self._specs.schemas
+
+    def _skill_catalog(self) -> str:
+        """The skill catalog for the system message, or "" when load_skill is not sent.
+
+        Reason: the catalog tells the model to call load_skill, so it is shown only when
+        that tool is in the always tier; it is the same text every turn, so the prompt
+        prefix stays byte-identical.
+        """
+        if LOAD_SKILL not in self._specs.tiers.always:
+            return ""
+        return default_library().catalog()
 
     def _ollama_tools_payload(self) -> list[dict[str, Any]]:
         return self.available_tools
@@ -184,14 +196,19 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         store_sent_context(current_message, context_block(turn_context))
         # Reason: the tool list is fixed for the turn, so its size is estimated once.
         system_prompt = native_system_prompt(self._session_model)
-        base_tokens = estimate_tokens(self._ollama_tools_payload()) + estimate_tokens(system_prompt)
+        skill_catalog = self._skill_catalog()
+        base_tokens = (
+            estimate_tokens(self._ollama_tools_payload())
+            + estimate_tokens(system_prompt)
+            + estimate_tokens(skill_catalog)
+        )
         window = history_window(
             react_state["history"],
             hist_turns,
             token_budget=0.6 * self.config.ollama_settings.num_ctx,
             base_tokens=base_tokens,
         )
-        messages = build_messages(system_prompt, "", window, user_input, turn_context)
+        messages = build_messages(system_prompt, skill_catalog, window, user_input, turn_context)
         conv = self.config.conversation
         guard = TurnGuard(conv.max_steps, conv.max_identical_calls, conv.max_schema_retries)
         approvals = ApprovalGate()

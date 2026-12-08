@@ -350,7 +350,13 @@ characters; that is item 4 below.
    one flat script), check its own work, name what must be installed, say
    what was and was not tested. Prompt audit with it: the task-specific
    paragraphs of the system prompt move into the skill, and each rule that
-   stays gets a recorded reason.
+   stays gets a recorded reason. Built December 8 on top of the writing work, not
+   yet measured on a model: skills are Markdown files in `config/skills/`
+   (`core/skills.py`), the system message carries a one-line catalog after the
+   static prompt, and `load_skill` (always tier) returns a skill's steps. The first
+   skill is `coding`. The audit is `docs/roadmap/prompt-audit-2026-12.md`: nothing
+   left the prompt yet, and each paragraph's reason is recorded there with the next
+   candidates to move after a PC run.
 6. C6 escalation by rule, C7 streaming, stop button and approval cards.
 7. Memory (2.8), with the outside report's claims checked first. The old
    remember/recall rule is a red-team target.

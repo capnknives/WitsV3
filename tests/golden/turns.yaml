@@ -62,7 +62,7 @@
   tags: [tool]
   expect: {tools: [document_search], forbid_routes: [coding], reply: required}
 
-# --- real coding requests (4) ---
+# --- real coding requests (6) ---
 - id: code-rename-script
   message: "write a python script that renames every .txt file in a folder to lowercase"
   tags: [coding]
@@ -79,6 +79,15 @@
   message: "I need you to create a bash script that backs up my notes folder"
   tags: [coding]
   expect: {tools: any, reply: required}
+# C5 coding skill: code requests load it first; a question about code does not.
+- id: code-skill-structured
+  message: "write a python script that counts the words in every .txt file in a folder and prints the totals"
+  tags: [coding]
+  expect: {tools: [load_skill], forbid_tools: [write_file], reply: required, reply_contains_any: ["def "]}
+- id: code-question-no-skill
+  message: "what's the difference between a list and a tuple in python?"
+  tags: [chat, must-not-route]
+  expect: {tools: none, forbid_tools: [load_skill], forbid_routes: [coding], reply: required}
 
 # --- name a file to repair (3) ---
 - id: repair-parser-bug

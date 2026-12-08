@@ -176,6 +176,7 @@ See [`docs/architecture/conversation-pipeline.md`](docs/architecture/conversatio
 | Ask about your files | Drop into `var/user_files/` (auto-ingest) or upload in the UI; ask in plain English |
 | Search the web | `web_search` — Tavily → Brave → DuckDuckGo |
 | Long writing to a file | Name a length over 600 words (“write a 3000 word story about…”) or ask for a long piece to be saved; `write_long_text` writes an outline, then each section in its own model call, to `projects/writing/`. Native loop only; plain requests are answered in the chat |
+| Code with structure and checks | Ask for a script, function or site; WITS loads the coding skill (`config/skills/coding.md`) with `load_skill` first: functions or classes with a `main()`, packages to install named, a test run where it can, and what was and was not tested. Native loop only |
 | Edit project code safely | “Fix the bug in `tools/foo.py`” → verified-edit pipeline |
 | Autonomous maintenance | Daily self-repair scan (config: `self_repair.*`) |
 | Guest / family tester on LAN | `/join` with invite code (opt-in; no owner token) |
