@@ -19,7 +19,6 @@ import math
 import re
 import time
 import unicodedata
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -370,13 +369,19 @@ class LongWritingTool(BaseTool):
         )
 
 
-@dataclass
 class Plan:
-    """The piece's plan: section lines, note lines, and what each written section covered."""
+    """The piece's plan: section lines, note lines, and what each written section covered.
 
-    outline: list[str]
-    notes: list[str]
-    covered: list[str] = field(default_factory=list)
+    Reason: a plain class, not a dataclass. The tool registry runs each tools module
+    without registering it in sys.modules, and a dataclass in such a module fails to
+    build under postponed annotations, so the whole module (and write_long_text) would
+    be skipped at startup.
+    """
+
+    def __init__(self, outline: list[str], notes: list[str], covered: list[str] | None = None):
+        self.outline = outline
+        self.notes = notes
+        self.covered = covered if covered is not None else []
 
 
 def section_prompt(
