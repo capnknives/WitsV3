@@ -54,6 +54,24 @@ def test_sandbox_confines_every_path(tmp_path, monkeypatch):
     assert "WITSV3_PROJECT_ROOT" not in os.environ
 
 
+def test_sandbox_project_holds_readable_source(tmp_path, monkeypatch):
+    from core import path_access
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("WITSV3_PROJECT_ROOT", raising=False)
+    cfg = owner_config()
+    with golden_run.enter_sandbox(cfg, tmp_path / "box") as project:
+        for name in ("agents", "core", "tools", "web"):
+            assert (project / name).is_dir() and any((project / name).glob("*.py")), name
+        assert (project / "README.md").is_file()
+        assert not list(project.rglob("__pycache__"))
+        # Reason: "." and "agents" are what the model passes when asked to look at its code.
+        assert path_access.enforce(".", "read", config=cfg) == project.resolve()
+        assert path_access.enforce("agents", "read", config=cfg) == (project / "agents").resolve()
+        with pytest.raises(PermissionError):
+            path_access.enforce("core/x.py", "write", config=cfg)
+
+
 def test_load_config_inside_sandbox_finds_confined_config(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("WITSV3_PROJECT_ROOT", raising=False)

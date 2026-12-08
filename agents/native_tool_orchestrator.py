@@ -40,6 +40,7 @@ from agents.tool_tiers import (
 )
 from agents.turn_context import bind_turn_if_unbound, guest_tool_context, turn_for
 from core.config import WitsV3Config
+from core.file_write_request import file_was_asked_for, unasked_write_reason
 from core.llm_interface import BaseLLMInterface, LLMMessage
 from core.long_writing_request import asks_for_long_text
 from core.memory_manager import MemoryManager
@@ -173,6 +174,11 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             "preferred_tool": kwargs.get("preferred_tool", ""),
             "think_escalation": escalation,
         }
+        # Reason: decided by code once per turn, from the stored messages as typed (no
+        # context blocks); write_file is refused when nothing recent mentions a file.
+        stored = list(conversation_history.messages) if conversation_history else []
+        earlier = stored[:-1] if current_message is not None else stored
+        react_state["file_asked"] = file_was_asked_for(user_input, [m.content for m in earlier])
         self._react_state_for_tools = react_state
         # Reason: kept in this turn's state, not on self, so concurrent turns on one
         # orchestrator never see each other's context.
@@ -361,6 +367,10 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         gate = turn_gate(state)
         block_reason = self._preflight_tool_call(tool_name, tool_args, state)
         block_reason = block_reason or gate.block_reason(tool_name)
+        # Reason: a missing flag (state built by another caller) never blocks a write.
+        block_reason = block_reason or unasked_write_reason(
+            tool_name, state.get("file_asked", True)
+        )
         untrusted = is_untrusted_source(tool_name)
         if block_reason:
             observation = block_reason
