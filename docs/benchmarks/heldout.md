@@ -1,7 +1,7 @@
 ---
 title: "Held-out runs"
 created: "2026-12-07"
-status: "first combined run done; probe still has no document result"
+status: "first combined run done"
 ---
 
 # Held-out runs
