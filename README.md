@@ -14,7 +14,7 @@ A local-first LLM orchestration system. Talk to it in a browser (or the CLI); it
 
 | Area | State |
 |------|--------|
-| Test suite | **2539 passed, 3 skipped** in CI on 2026-11-23 — `pytest tests/ -q --no-cov` |
+| Test suite | **2739 passed, 3 skipped** in CI on `main` on 2026-12-08 — `pytest tests/ -q --no-cov` |
 | Release branch | **`main`** |
 | Models (default) | `qwen3:8b` (general + routing), `qwen2.5-coder:7b` (coding), `nomic-embed-text` (embeddings) |
 | GPU target | Configured models fit in ~8 GB VRAM when fully on-GPU |
@@ -158,9 +158,20 @@ python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3        # golde
 python scripts/golden_run.py --sandbox D:/heldout-sandbox --heldout       # both held-out sets (53 cases)
 python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 # planted notes, document_search
 python scripts/write_gate_probe.py --sandbox D:/probe-b3 --only B3        # planted notes, read_file
+python scripts/golden_run.py --sandbox D:/golden-native --runs 3 --front-door native  # new loop, this run only
 ```
 
+`--front-door native` (or `legacy`) sets `conversation.front_door` for that run only, on both scripts; `config.yaml` is not changed. The write-gate probe needs the native loop.
+
 On Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pc/run_step2_probes.ps1 -Python <WITS venv python.exe>` runs the held-out sets and the three planted-notes scenarios in one go. Results: [`docs/benchmarks/golden.md`](docs/benchmarks/golden.md) and [`docs/benchmarks/heldout.md`](docs/benchmarks/heldout.md).
+
+To measure the December 8 work (PRs #111 to #115) on the PC in one go, from a scratch clone on D::
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\run_dec8_checks.ps1 -Python <WITS venv python.exe>
+```
+
+It runs the golden set three times, the held-out sets once and the planted-notes scenarios three times each, all on the new loop, in about an hour. Everything lands in `<sandbox root>\results` and in one file to send back, `<sandbox root>\dec8-results.zip` (sandbox root defaults to `D:\DevData\wits-scratch\dec8-<date-time>`). It installs nothing and does not write to `docs/benchmarks/`. The stop button and the activity line are checked by hand in a browser: [`docs/guides/dec8-browser-check.md`](docs/guides/dec8-browser-check.md).
 
 See [`docs/architecture/conversation-pipeline.md`](docs/architecture/conversation-pipeline.md) for the processing pipeline ADR.
 

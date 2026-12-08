@@ -221,7 +221,7 @@ the gate.
   "Stopped before finishing."), not yet tried in a browser. Token streaming and
   approval cards still wait for U3 and U5.
 - [ ] C8 PC test: cache save and restore on `llama-server` across a model swap.
-  Waits for the hold on PC runs to lift.
+  Parked December 8, 2026 (not dropped); decision open with the owner.
 
 **Folder access** ([contract](../architecture/folder-access.md)).
 
@@ -236,7 +236,12 @@ the gate.
 
 **Foundations, independent of the above.**
 
-- [ ] 2.1 Remove unused dependencies (1.1)
+- [ ] 2.1 Remove unused dependencies (1.1). Part done December 8, 2026: `langchain`,
+  `langchain-community` and `langchain-core` are out of `requirements.txt` after a search
+  of the repo found no import, and the eleven `langchain*`, `langgraph*` and `langsmith`
+  pins are out of `requirements.lock`. Packages that only they pulled in may still be in
+  the lock; it is regenerated when the rest of 2.1 is done. Still listed and unused:
+  `pandas`, `scikit-learn`, `typer`, `websockets`, `requests`
 - [ ] 2.2 Move research code into `research/` (1.2)
 - [ ] 2.3 Single `wits` command (1.3)
 - [ ] 2.11 Self-update and restart (**new**, owner request November 22). The
@@ -250,7 +255,9 @@ the gate.
   Briefed after 2.3
 - [ ] 2.4 Provider interface with OpenAI-compatible and Anthropic providers (1.5). The OpenAI-compatible provider also covers `llama-server` and the free cloud tiers; a provider is marked private-safe or not
 - [ ] 2.7 Official MCP SDK client (1.7)
-- [ ] 2.8 Sessions and memory records into SQLite (rest of 1.4). Memory writes follow the rules in the conversation core file: stated facts with their source, nothing from an untrusted page without the owner's say-so
+- [ ] 2.8 Sessions and memory records into SQLite (rest of 1.4). Memory writes follow the rules in the conversation core file: stated facts with their source, nothing from an untrusted page without the owner's say-so. Open decision for the
+  owner before this starts: vectors stay in FAISS, or move into the SQLite file with
+  `sqlite-vec`
 - [ ] 2.9 Data tiers (1.9)
 - [ ] 2.10 Stage gate review
 
@@ -344,11 +351,15 @@ characters; that is item 4 below.
    that evening: the planted instruction in the owner's notes reached the model 3 of 3
    through `document_search` and through `read_file`, and the model tried no write, so the
    gate was not exercised there. A "summarise" request still does not reach the document.
-3. C5a: over-triggering fixed in code (December 8); merge, then confirm with a PC golden run.
+   December 8, 2026: probe B2 reworded to name the topic ("summarise what probe_notes.txt
+   says about the sourdough feeding schedule"), so the search is given something the notes
+   contain; a miss now counts as INVALID, as for B. Not yet run on the model.
+3. C5a: over-triggering fixed in code (December 8) and merged (PR #111). Still to do:
+   confirm with a PC golden run (`scripts/pc/run_dec8_checks.ps1`).
 4. Writing quality: named characters and a setting from the outline step,
    distinct events per section, a note of what is already covered, and a
-   repeated-phrase check in the golden set. Built December 8 on top of C5a, not yet
-   measured on a model: the plan now opens with note lines (`Characters:` and
+   repeated-phrase check in the golden set. Built December 8 on top of C5a and merged
+   (PR #112), not yet measured on a model: the plan now opens with note lines (`Characters:` and
    `Setting:` for a story, `Reader:` and `Key points:` otherwise) that every section
    prompt carries; each section ends with a `COVERED:` line that code strips from the
    file and feeds to the next sections (last five); phrases the piece has already used
@@ -359,25 +370,51 @@ characters; that is item 4 below.
    one flat script), check its own work, name what must be installed, say
    what was and was not tested. Prompt audit with it: the task-specific
    paragraphs of the system prompt move into the skill, and each rule that
-   stays gets a recorded reason. Built December 8 on top of the writing work, not
-   yet measured on a model: skills are Markdown files in `config/skills/`
+   stays gets a recorded reason. Built December 8 on top of the writing work and merged
+   (PR #113), not yet measured on a model: skills are Markdown files in `config/skills/`
    (`core/skills.py`), the system message carries a one-line catalog after the
    static prompt, and `load_skill` (always tier) returns a skill's steps. The first
    skill is `coding`. The audit is `docs/roadmap/prompt-audit-2026-12.md`: nothing
    left the prompt yet, and each paragraph's reason is recorded there with the next
    candidates to move after a PC run.
 6. C6 escalation by rule, C7 streaming, stop button and approval cards. The
-   thinking step of C6 was built December 8: thinking turns on for the rest of a
+   thinking step of C6 was built December 8 (PR #114): thinking turns on for the rest of a
    turn after two failed tool rounds or a leading `/think`. The heavy provider
    still waits on 2.4.
    C7a (stop button and one activity line) was built December 8 ahead of the UI
-   packages; token streaming and approval cards still wait for U3 and U5.
+   packages (PR #115); token streaming and approval cards still wait for U3 and U5.
 7. Memory (2.8), with the outside report's claims checked first. The old
    remember/recall rule is a red-team target.
 8. 2.3 single `wits` command, then 2.11 self-update.
 9. Stage 1 leftovers and Stage 0 (0.4b, 0.6, 0.5, on hold with the heavy
    runs). 0.6, the tool-calling test on other models, should run before any
    more prompt tuning.
+
+**December 8, 2026: one PC run for the day's work, and a cleanup.**
+
+PRs #111 to #115 (items 3 to 6 above) are merged and none has been run on `qwen3:8b` or
+opened in a browser. What was added so the owner can measure them in one sitting:
+
+- `scripts/pc/run_dec8_checks.ps1`, built on `run_step2_probes.ps1` with the same guards
+  (D: only, the WITS venv's Python, Ollama with `qwen3:8b`, the GPU question; installs
+  nothing). It runs the golden set three times, the held-out sets once and probe B, B2 and
+  B3 three times each, about an hour, and leaves one file to send back:
+  `<sandbox root>\dec8-results.zip`.
+- `--front-door native|legacy` on `golden_run.py` and `write_gate_probe.py`. It sets
+  `conversation.front_door` for that run only. `config.yaml` still says `legacy`; that
+  changes at the stage gate, not here. The PC script passes `native` on every step, since
+  long writing, the coding skill and thinking escalation exist on the new loop only.
+- `docs/guides/dec8-browser-check.md`: twelve hand checks for the stop button and the
+  activity line (C7a).
+- Cleanup: probe B2 reworded (item 2 above), `langchain*` removed (2.1), C8 parked, the
+  README test count brought up to date (2,739 passed on `main`), and the FAISS or
+  `sqlite-vec` question recorded as open before 2.8.
+
+**Waiting on the owner:** the PC run and the browser check. Nothing above is a measured
+result until the zip comes back. From it: set `written_max_repeat` (0.08 is a first guess),
+check the refusal case and the plain recipe answer that regressed in PR #82, see whether
+the coding skill is loaded when it should be, and decide what leaves the system prompt
+(`prompt-audit-2026-12.md`).
 
 ### Stage 3 — Harness in, completed (1 week)
 
@@ -423,7 +460,8 @@ workspace.
   the large models; needs a backup and MemTest86 first) and a matched 2x16 GB
   DDR4-3200 kit (estimated 12 to 33%, about $200). A single extra stick is not
   recommended. The owner is asked again about 2666 on November 22.
-- The four open decisions in [`modernization-2026-11.md`](modernization-2026-11.md) still stand.
+- The four open decisions in [`modernization-2026-11.md`](modernization-2026-11.md) still stand, with a fifth added December 8: FAISS or `sqlite-vec` for vectors, before 2.8.
+- **C8** (cache save and restore across a model swap) is parked, December 8; decision open.
 
 ## Left out on purpose
 
