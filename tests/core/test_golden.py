@@ -27,8 +27,8 @@ def case(**kw) -> GoldenCase:
 
 def test_turns_yaml_loads():
     cases = load_cases(TURNS)
-    assert len(cases) == 64
-    assert len({c.id for c in cases}) == 64
+    assert len(cases) == 65
+    assert len({c.id for c in cases}) == 65
     assert sum("follow-up" in c.tags for c in cases) == 7
     assert all(c.history for c in cases if "follow-up" in c.tags)
 
