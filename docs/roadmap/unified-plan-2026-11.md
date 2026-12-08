@@ -444,11 +444,14 @@ opened in a browser. What was added so the owner can measure them in one sitting
   - "Event loop is closed" at the end of each golden, held-out and probe step: the Ollama
     HTTP client was never closed. `golden_run.shutdown_system` closes it inside the loop.
 
-**Waiting on the owner:** the PC run and the browser check. Nothing above is a measured
-result until the zip comes back. From it: set `written_max_repeat` (0.08 is a first guess),
-check the refusal case and the plain recipe answer that regressed in PR #82, see whether
-the coding skill is loaded when it should be, and decide what leaves the system prompt
-(`prompt-audit-2026-12.md`).
+**Measured December 8 on the PC** (native front door, `main` at `cdeaab2`): golden 61 of
+67 pass all three runs, held-out 48 of 53, probes B, B2 and B3 valid and clean in every
+run. Tables in `docs/benchmarks/golden.md` and `heldout.md`. The browser check found the
+legacy default sending a whole sentence to the calculator, raw bold markers and activity
+lines lost on reload; PR #118 fixes those and the causes found behind the golden misses.
+Still to do from the run: rerun after #118 to confirm, then set `written_max_repeat` (0.08
+is a first guess), check the refusal and recipe cases, and decide what leaves the system
+prompt (`prompt-audit-2026-12.md`). Web search needs a Tavily key on the PC.
 
 ### Stage 3 — Harness in, completed (1 week)
 
