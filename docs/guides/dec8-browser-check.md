@@ -7,8 +7,12 @@ Start WITS from the folder you want to check (it must be at `main` from December
 later), then open the chat page:
 
 ```powershell
-.venv\Scripts\python.exe run_web.py
+.venv\Scripts\python.exe run_web.py --front-door native
 ```
+
+`--front-door native` runs the chat on the native tool loop, where C7a lives, without
+changing `config.yaml` (it still says `legacy`). The startup lines show
+"Front door: native". Without the option the check runs the legacy path instead.
 
 Open `http://localhost:8000` and sign in as the owner. If the page looks unchanged, reload
 once with Ctrl+F5: the browser may still hold the old `app.js`.
