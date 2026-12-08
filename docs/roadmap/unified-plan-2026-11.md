@@ -216,6 +216,10 @@ the gate.
 - [ ] C7 Streaming and control in the UI. Token streaming, one collapsed
   activity line, a stop button, write-gate cards from the approval queue. Built
   with the UI overhaul packages.
+  C7a, the stop button and the one activity line, was built December 8 ahead of
+  the UI packages (`web/static/chat-activity.js`, a stopped turn is saved as
+  "Stopped before finishing."), not yet tried in a browser. Token streaming and
+  approval cards still wait for U3 and U5.
 - [ ] C8 PC test: cache save and restore on `llama-server` across a model swap.
   Waits for the hold on PC runs to lift.
 
@@ -366,6 +370,8 @@ characters; that is item 4 below.
    thinking step of C6 was built December 8: thinking turns on for the rest of a
    turn after two failed tool rounds or a leading `/think`. The heavy provider
    still waits on 2.4.
+   C7a (stop button and one activity line) was built December 8 ahead of the UI
+   packages; token streaming and approval cards still wait for U3 and U5.
 7. Memory (2.8), with the outside report's claims checked first. The old
    remember/recall rule is a red-team target.
 8. 2.3 single `wits` command, then 2.11 self-update.

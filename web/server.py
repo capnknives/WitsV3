@@ -121,6 +121,9 @@ def _last_user_preview(conversation: ConversationHistory) -> str:
     return ""
 
 
+# Reason: recorded as the assistant reply when the user stops a turn (plan C7a).
+STOPPED_REPLY = "Stopped before finishing."
+
 PUBLIC_PATHS = {
     "/",
     "/join",
@@ -130,6 +133,7 @@ PUBLIC_PATHS = {
     "/manifest.webmanifest",
     "/icon.svg",
     "/app.js",
+    "/chat-activity.js",
     "/style.css",
     "/mcp.css",
     "/join.js",
@@ -235,6 +239,14 @@ def create_app(system) -> FastAPI:
     async def app_js():
         return FileResponse(
             STATIC_DIR / "app.js",
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/chat-activity.js")
+    async def chat_activity_js():
+        return FileResponse(
+            STATIC_DIR / "chat-activity.js",
             media_type="text/javascript",
             headers={"Cache-Control": "no-cache"},
         )
@@ -513,6 +525,18 @@ def create_app(system) -> FastAPI:
 
             except (asyncio.CancelledError, GeneratorExit):
                 tm_out = "cancelled"
+                # Reason: a stopped turn must not leave a user message without a reply.
+                # Sync calls only here: nothing may be awaited while the stream closes.
+                if conversation.messages[-1].role == "user":
+                    conversation.add_message("assistant", STOPPED_REPLY)
+                    _audit("chat_assistant", content=STOPPED_REPLY)
+                    try:
+                        from core.session_store import persist_session
+
+                        if not one_off:
+                            persist_session(conversation, system.config.runtime_paths.root)
+                    except Exception as persist_err:
+                        logger.warning("Session persist failed: %s", persist_err)
                 raise
             except Exception as e:
                 tm_out = "error"

@@ -294,26 +294,34 @@ function addThinking(text) {
   scrollDown();
 }
 
-function addToolChip(text) {
-  chatEl.appendChild(el("div", "tool-chip", `🔧 ${text.slice(0, 120)}`));
-  scrollDown();
+/* Stop button: while a turn runs, the send button stops it (plan C7a). */
+let chatAbort = null;
+
+function setSendButtonMode(running) {
+  const label = running ? "Stop" : "Send";
+  sendBtn.textContent = running ? "■" : "➤";
+  sendBtn.title = label;
+  sendBtn.setAttribute("aria-label", label);
+  sendBtn.classList.toggle("stop", running);
 }
 
-function addObservationCard(text, source) {
-  const safe = text || "";
-  const label = source ? `${source} output` : "Tool output";
-  const details = el("details", "tool-output");
-  details.appendChild(el("summary", null, `🧾 ${label}`));
-  details.appendChild(el("div", "tool-output-text", safe));
-  chatEl.appendChild(details);
+function stopTurn() {
+  if (chatAbort) chatAbort.abort();
+}
+
+function addStoppedNote() {
+  chatEl.appendChild(el("div", "turn-note", "Stopped."));
   scrollDown();
 }
 
 async function sendMessage(text) {
   if (busy || !text.trim()) return;
   busy = true;
-  sendBtn.disabled = true;
+  const abort = new AbortController();
+  chatAbort = abort;
+  setSendButtonMode(true);
   addUserMsg(text);
+  const activity = WitsActivity.createActivityLine(chatEl, { onChange: scrollDown });
 
   const typing = el("div", "typing", "WITS is working");
   chatEl.appendChild(typing);
@@ -324,6 +332,7 @@ async function sendMessage(text) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: text, session_id: sessionId }),
+      signal: abort.signal,
     });
 
     const reader = res.body.getReader();
@@ -357,9 +366,9 @@ async function sendMessage(text) {
           if (payload.type === "thinking") addThinking(payload.content);
           else if (payload.type === "tool_call" || payload.type === "action") {
             const phase = payload.metadata?.progress_phase;
-            addToolChip(phase ? `${payload.content} (${phase})` : payload.content);
+            activity.addTool(phase ? `${payload.content} (${phase})` : payload.content);
           }
-          else if (payload.type === "observation") addObservationCard(payload.content, payload.source);
+          else if (payload.type === "observation") activity.addObservation(payload.content, payload.source);
           else if (payload.type === "result") { addAssistantMsg(payload.content); sawResult = true; }
           else if (payload.type === "error") {
             addErrorMsg(payload.content, payload.user_error);
@@ -388,7 +397,9 @@ async function sendMessage(text) {
       }
     }
   } catch (e) {
-    if (e.message !== "unauthorized") {
+    if (abort.signal.aborted) {
+      addStoppedNote();
+    } else if (e.message !== "unauthorized") {
       addErrorMsg("Can't reach the WITS web server.", {
         code: "generic",
         message: "Can't reach the WITS web server.",
@@ -398,7 +409,8 @@ async function sendMessage(text) {
   } finally {
     typing.remove();
     busy = false;
-    sendBtn.disabled = false;
+    chatAbort = null;
+    setSendButtonMode(false);
     inputEl.focus();
     checkEscalations(); // pick up any ask-Claude request queued during this turn
   }
@@ -406,6 +418,11 @@ async function sendMessage(text) {
 
 $("#composer").addEventListener("submit", (e) => {
   e.preventDefault();
+  // Reason: while a turn runs the button is Stop, and the typed text must be kept.
+  if (busy) {
+    stopTurn();
+    return;
+  }
   hideSlashMenu();
   const text = inputEl.value;
   inputEl.value = "";
@@ -630,7 +647,8 @@ inputEl.addEventListener("keydown", (e) => {
   }
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
-    $("#composer").requestSubmit();
+    // Reason: Enter must not act as Stop (or send) while a turn runs.
+    if (!busy) $("#composer").requestSubmit();
   }
 });
 
