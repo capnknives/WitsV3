@@ -343,3 +343,11 @@ async def test_out_of_steps_answer_has_no_think_when_not_escalated():
     await _run(orch)
     assert llm.calls[-1]["tools"] is None
     assert set(_thinks(llm)) == {_UNSET}
+
+
+def test_the_real_ollama_interface_takes_think():
+    # Reason: accepts_think turns escalation off for a chat function without ``think``;
+    # this keeps that from silently switching it off in production.
+    from core.llm_interface import OllamaInterface
+
+    assert accepts_think(OllamaInterface.generate_chat)
