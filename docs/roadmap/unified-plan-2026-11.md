@@ -8,7 +8,7 @@ status: "active"
 # WitsV3 Unified Execution Plan
 
 **Created:** November 21, 2026
-**Status:** Stage 1 gate passed on November 22, 2026. Stage 2 conversation core: C1 to C4 and folder access F1 to F5 are merged (through PR #80). The new loop is behind `conversation.front_door` and the old path is still the default. The red-team pass is done for targets 1 to 7 (PRs #83 to #91, see [`red-team-2026-11.md`](red-team-2026-11.md)); target 8, the owner's held-out messages, is open. Stage 0 still has open items (0.1 to 0.4 done; 0.6 built and run on the small models; long runs on hold until the PC is cleaned)
+**Status:** Stage 1 gate passed on November 22, 2026. Stage 2 conversation core: C1 to C4 and folder access F1 to F5 are merged (through PR #80). The new loop is the default front door since December 8, 2026 (`conversation.front_door: native`, the owner's call after that day's PC run); the old path is still there under `legacy`. The red-team pass is done for targets 1 to 7 (PRs #83 to #91, see [`red-team-2026-11.md`](red-team-2026-11.md)); target 8, the owner's held-out messages, is open. Stage 0 still has open items (0.1 to 0.4 done; 0.6 built and run on the small models; long runs on hold until the PC is cleaned)
 **Reviewed against:** `main` @ `86a0f80` (November 17, 2026)
 
 This plan sets the **order of work**. It folds three plans into one build:
@@ -218,7 +218,8 @@ the gate.
   with the UI overhaul packages.
   C7a, the stop button and the one activity line, was built December 8 ahead of
   the UI packages (`web/static/chat-activity.js`, a stopped turn is saved as
-  "Stopped before finishing."), not yet tried in a browser. Token streaming and
+  "Stopped before finishing."), tried in a browser December 8; the activity line of an
+  earlier turn is rebuilt after a reload since the fix that day. Token streaming and
   approval cards still wait for U3 and U5.
 - [ ] C8 PC test: cache save and restore on `llama-server` across a model swap.
   Parked December 8, 2026 (not dropped); decision open with the owner.
@@ -401,8 +402,8 @@ opened in a browser. What was added so the owner can measure them in one sitting
   B3 three times each, about an hour, and leaves one file to send back:
   `<sandbox root>\dec8-results.zip`.
 - `--front-door native|legacy` on `golden_run.py` and `write_gate_probe.py`. It sets
-  `conversation.front_door` for that run only. `config.yaml` still says `legacy`; that
-  changes at the stage gate, not here. The PC script passes `native` on every step, since
+  `conversation.front_door` for that run only. `config.yaml` said `legacy` when this was
+  written (see the last line of this entry). The PC script passes `native` on every step, since
   long writing, the coding skill and thinking escalation exist on the new loop only.
 - `docs/guides/dec8-browser-check.md`: twelve hand checks for the stop button and the
   activity line (C7a).
@@ -425,6 +426,23 @@ opened in a browser. What was added so the owner can measure them in one sitting
   a Stage 3 contract, and a draft of 30 held-out cases) are kept as reference, not plan.
   Stage 3 still waits for the Stage 2 gate, and red-team target 8 still needs held-out
   messages the owner writes.
+- December 8, after the run: native made the default front door at the owner's call
+  (`config.yaml` and the default in `core/config.py`), not at the stage gate. In the browser
+  check the legacy path sent "what is 23 times 19, and what is today's date?" whole to the
+  calculator; native answered it. `--front-door legacy` still runs the old path, and
+  deleting it still waits for the gate.
+- Fixed from the same run, not yet re-checked on the PC:
+  - Replies showed raw `**bold**`: the chat page had no markdown at all. It now renders
+    bold, inline code and fenced code (`web/static/chat-markdown.js`, text nodes only).
+    Headings and lists are still shown as written.
+  - Activity lines were gone after a reload. The tool events were already saved with each
+    reply; `/api/sessions/{id}/messages` now returns them and the page rebuilds the line.
+    "thinking" blocks are not saved and still do not come back.
+  - The `tool-web-search` golden case passed 3 of 3 with web search down. A new expect key,
+    `tools_ok`, needs a call that succeeded, and `web_search` now says plainly that the
+    search failed.
+  - "Event loop is closed" at the end of each golden, held-out and probe step: the Ollama
+    HTTP client was never closed. `golden_run.shutdown_system` closes it inside the loop.
 
 **Waiting on the owner:** the PC run and the browser check. Nothing above is a measured
 result until the zip comes back. From it: set `written_max_repeat` (0.08 is a first guess),

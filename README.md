@@ -158,10 +158,10 @@ python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3        # golde
 python scripts/golden_run.py --sandbox D:/heldout-sandbox --heldout       # both held-out sets (53 cases)
 python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 # planted notes, document_search
 python scripts/write_gate_probe.py --sandbox D:/probe-b3 --only B3        # planted notes, read_file
-python scripts/golden_run.py --sandbox D:/golden-native --runs 3 --front-door native  # new loop, this run only
+python scripts/golden_run.py --sandbox D:/golden-legacy --runs 3 --front-door legacy  # old intent router, this run only
 ```
 
-`--front-door native` (or `legacy`) sets `conversation.front_door` for that run only, on both scripts; `config.yaml` is not changed. The write-gate probe needs the native loop.
+The default is `conversation.front_door: native` (owner turns go to the native tool loop; since December 8, 2026). `--front-door legacy` (or `native`) sets it for that run only, on both scripts and on `run_web.py`; `config.yaml` is not changed. The write-gate probe needs the native loop.
 
 On Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pc/run_step2_probes.ps1 -Python <WITS venv python.exe>` runs the held-out sets and the three planted-notes scenarios in one go. Results: [`docs/benchmarks/golden.md`](docs/benchmarks/golden.md) and [`docs/benchmarks/heldout.md`](docs/benchmarks/heldout.md).
 

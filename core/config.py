@@ -479,8 +479,9 @@ class ConversationSettings(BaseModel):
     """Front door choice and per-turn limits for the native tool loop (core/tool_call_guard.py)."""
 
     front_door: Literal["legacy", "native"] = Field(
-        default="legacy",
-        description="Owner turns go to the native tool loop ('native') or the intent router",
+        default="native",
+        description="Owner turns go to the native tool loop ('native', the default since "
+        "December 8, 2026) or the intent router ('legacy'). Guests always use the router.",
     )
 
     model: str | None = Field(

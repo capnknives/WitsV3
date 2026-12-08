@@ -124,6 +124,26 @@ def _last_user_preview(conversation: ConversationHistory) -> str:
 # Reason: recorded as the assistant reply when the user stops a turn (plan C7a).
 STOPPED_REPLY = "Stopped before finishing."
 
+
+def _message_view(message) -> dict[str, Any]:
+    """One saved message for the chat page, with the turn's activity events if it had any.
+
+    Reason: the activity line (plan C7a) is rebuilt from these after a reload. The events
+    are the ones already streamed to this session during the turn; metadata is left out,
+    as it is in the live stream.
+    """
+    view: dict[str, Any] = {"role": message.role, "content": message.content}
+    traces = (message.metadata or {}).get("tool_traces") or []
+    activity = [
+        {"type": ev.get("type"), "content": ev.get("content"), "source": ev.get("source")}
+        for ev in traces
+        if isinstance(ev, dict) and ev.get("type") in ("tool_call", "action", "observation")
+    ]
+    if activity:
+        view["activity"] = activity
+    return view
+
+
 PUBLIC_PATHS = {
     "/",
     "/join",
@@ -134,6 +154,7 @@ PUBLIC_PATHS = {
     "/icon.svg",
     "/app.js",
     "/chat-activity.js",
+    "/chat-markdown.js",
     "/style.css",
     "/mcp.css",
     "/join.js",
@@ -247,6 +268,14 @@ def create_app(system) -> FastAPI:
     async def chat_activity_js():
         return FileResponse(
             STATIC_DIR / "chat-activity.js",
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/chat-markdown.js")
+    async def chat_markdown_js():
+        return FileResponse(
+            STATIC_DIR / "chat-markdown.js",
             media_type="text/javascript",
             headers={"Cache-Control": "no-cache"},
         )
@@ -677,7 +706,7 @@ def create_app(system) -> FastAPI:
         return {
             "session_id": session_id,
             "title": conv.title or "New chat",
-            "messages": [{"role": m.role, "content": m.content} for m in conv.messages],
+            "messages": [_message_view(m) for m in conv.messages],
         }
 
     @app.patch("/api/sessions/{session_id}")

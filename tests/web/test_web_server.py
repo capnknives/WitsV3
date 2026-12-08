@@ -282,6 +282,11 @@ def test_get_session_messages(client_noauth):
     assert body["messages"][0]["role"] == "user"
     assert body["messages"][0]["content"] == "hello there"
     assert body["messages"][1]["role"] == "assistant"
+    # The turn's tool events come back with the reply, so a reload can rebuild the activity line.
+    assert "activity" not in body["messages"][0]
+    assert body["messages"][1]["activity"] == [
+        {"type": "tool_call", "content": "calculator(2+2)", "source": "orchestrator"}
+    ]
 
 
 def test_rename_session(client_noauth):

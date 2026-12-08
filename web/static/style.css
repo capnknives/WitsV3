@@ -101,6 +101,15 @@ main#chat {
 .msg.assistant { align-self: flex-start; background: var(--bg-3); border-bottom-left-radius: 4px; }
 .msg.error { align-self: flex-start; background: #3a1f26; color: var(--error); }
 
+/* Reply markdown (chat-markdown.js): bold, inline code, fenced code */
+.msg strong { font-weight: 650; }
+.msg code, .msg pre.md-block {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px;
+  background: rgba(0,0,0,.25); border-radius: 4px;
+}
+.msg code { padding: 1px 4px; }
+.msg pre.md-block { margin: 6px 0; padding: 8px 10px; white-space: pre-wrap; overflow-x: auto; }
+
 .thinking {
   align-self: flex-start; max-width: 88%;
   color: var(--fg-dim); font-size: 13px;

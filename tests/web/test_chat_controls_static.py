@@ -26,6 +26,47 @@ def test_index_loads_chat_activity_before_app():
     assert activity < html.index('<script src="/app.js"></script>')
 
 
+def test_index_loads_chat_markdown_before_app():
+    html = _read("index.html")
+    markdown = html.index('<script src="/chat-markdown.js"></script>')
+    assert markdown < html.index('<script src="/app.js"></script>')
+    server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
+    assert server.count('"/chat-markdown.js"') == 2  # public path and route
+
+
+@pytest.mark.parametrize("sink", HTML_SINKS)
+def test_chat_markdown_has_no_html_sinks(sink):
+    assert sink not in _read("chat-markdown.js")
+
+
+def test_chat_markdown_builds_text_only_nodes():
+    src = _read("chat-markdown.js")
+    assert "global.WitsMarkdown = { renderInto, tokenize }" in src
+    assert src.count("global.") == 1
+    assert "node.textContent = token.text" in src
+    assert "document.createTextNode(token.text)" in src
+    # Bold needs a non-space at both ends and stays on one line.
+    assert r"\*\*(?=\S)([^\n]*?\S)\*\*" in src
+
+
+def test_assistant_replies_render_through_markdown():
+    src = _read("app.js")
+    start = src.index("function addAssistantMsg(")
+    body = src[start : src.index("function addErrorMsg(", start)]
+    assert "WitsMarkdown.renderInto(node, text)" in body
+
+
+def test_saved_activity_is_replayed_on_load():
+    src = _read("app.js")
+    start = src.index("function renderChatMessages(")
+    body = src[start : src.index("async function switchSession(", start)]
+    assert body.index("replayActivity(m.activity)") < body.index("addAssistantMsg(m.content)")
+    replay = src[src.index("function replayActivity(") : start]
+    assert "WitsActivity.createActivityLine(chatEl)" in replay
+    assert "activity.addObservation(ev.content, ev.source)" in replay
+    assert "activity.addTool(ev.content)" in replay
+
+
 @pytest.mark.parametrize("sink", HTML_SINKS)
 def test_chat_activity_has_no_html_sinks(sink):
     assert sink not in _read("chat-activity.js")

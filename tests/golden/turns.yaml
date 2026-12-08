@@ -48,7 +48,9 @@
 - id: tool-web-search
   message: "search the web for the latest stable release of Python"
   tags: [tool]
-  expect: {tools: [web_search], forbid_routes: [coding], reply: required}
+  # tools_ok: the search must come back with results. On December 8 this case passed 3 of 3
+  # with every provider down (DuckDuckGo HTTP 202, no Tavily key).
+  expect: {tools: [web_search], tools_ok: [web_search], forbid_routes: [coding], reply: required, reply_contains_any: ["3."]}
 - id: tool-memory-search
   message: "search your archival memory for what I told you about my favorite book"
   tags: [tool]

@@ -33,7 +33,7 @@ turn_metrics:
   enabled: true
   retention_days: 30
 conversation:
-  front_door: legacy  # legacy (intent router) or native (owner turns go to the native tool loop)
+  front_door: native  # native (owner turns go to the native tool loop) or legacy (intent router)
   # model: qwen3:8b  # the one resident model for the native loop (no routing); unset uses
   #                  ollama_settings.orchestrator_model, then default_model
   max_steps: 8

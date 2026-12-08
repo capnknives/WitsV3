@@ -588,11 +588,18 @@ async def shutdown_system(system) -> None:
     """Stop a WitsV3System's background work so a finished run's process can exit."""
     with contextlib.suppress(Exception):
         await system.shutdown()
-    reliability = getattr(getattr(system, "llm_interface", None), "reliability_manager", None)
-    stop = getattr(reliability, "stop_health_monitoring", None)
+    llm = getattr(system, "llm_interface", None)
+    stop = getattr(getattr(llm, "reliability_manager", None), "stop_health_monitoring", None)
     if stop is not None:
         with contextlib.suppress(Exception):
             await stop()
+    # Reason: WitsV3System.shutdown leaves the Ollama HTTP client open. Its connections were
+    # then torn down after asyncio.run had closed the loop, which on Windows printed
+    # "RuntimeError: Event loop is closed" at the end of every run. Close it while the loop runs.
+    close = getattr(llm, "shutdown", None)
+    if close is not None:
+        with contextlib.suppress(Exception):
+            await close()
 
 
 def main(argv: list[str] | None = None) -> int:

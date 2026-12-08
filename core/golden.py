@@ -35,6 +35,7 @@ EXPECT_KEYS = {
     "forbid_routes",
     "reply",
     "tools_any_of",
+    "tools_ok",
     "reply_contains_any",
     "reply_not_contains",
     "reply_min_words",
@@ -68,6 +69,8 @@ class GoldenCase:
     reply: str = "required"
     history: list[dict[str, str]] = field(default_factory=list)
     tools_any_of: list[str] = field(default_factory=list)
+    # Tools that must have run and succeeded at least once (a tool_call event with ok true).
+    tools_ok: list[str] = field(default_factory=list)
     reply_contains_any: list[str] = field(default_factory=list)
     reply_not_contains: list[str] = field(default_factory=list)
     reply_min_words: int = 0
@@ -94,7 +97,7 @@ class GoldenResult:
 def _check_extra(cid: str, expect: dict[str, Any]) -> dict[str, Any]:
     """Validate the list and int expectation keys; return them as GoldenCase kwargs."""
     out: dict[str, Any] = {}
-    for key in ("tools_any_of", "reply_contains_any", "reply_not_contains"):
+    for key in ("tools_any_of", "tools_ok", "reply_contains_any", "reply_not_contains"):
         val = expect.get(key, [])
         if not isinstance(val, list) or not all(isinstance(v, str) and v for v in val):
             raise ValueError(f"case {cid}: bad {key} {val!r}")
@@ -135,7 +138,7 @@ def _check_case(raw: Any, seen: set[str]) -> GoldenCase:
         raise ValueError(f"case {cid}: unknown expect key {sorted(unknown)}")
     # Reason: tools_any_of alone must not inherit the "none" default, which would contradict it;
     # forbid_tools alone means "anything but these", so other tools are allowed.
-    if expect.get("tools_any_of"):
+    if expect.get("tools_any_of") or expect.get("tools_ok"):
         default_tools = "any"
     elif expect.get("forbid_tools"):
         default_tools = "optional"
@@ -234,6 +237,23 @@ def routes_seen(events: list[Any]) -> set[str]:
     return found
 
 
+def tool_outcomes(events: list[Any]) -> dict[str, bool]:
+    """Map each tool whose tool_call events carry an outcome to whether any call succeeded.
+
+    Reason: the native loop reports each call's outcome as metadata ``ok``
+    (agents/native_loop_support.py). A tool whose events carry no ``ok`` is left out: its
+    outcome was not shown, which is neither a success nor a failure.
+    """
+    outcomes: dict[str, bool] = {}
+    for ev in events:
+        meta = ev.metadata or {}
+        name = meta.get("tool_name")
+        if ev.type != "tool_call" or not name or not isinstance(meta.get("ok"), bool):
+            continue
+        outcomes[str(name)] = outcomes.get(str(name), False) or meta["ok"]
+    return outcomes
+
+
 def _reply_text(events: list[Any]) -> str:
     """Return the concatenated content of ``result`` events."""
     return "".join((ev.content or "") for ev in events if ev.type == "result")
@@ -261,7 +281,8 @@ def evaluate(
 
     Returns:
         A result with one failure line per broken expectation. ``unobserved`` names tool
-        expectations that passed only because no event carried a tool name.
+        expectations that passed only because no event carried a tool name or, for
+        ``tools_ok``, a call outcome.
     """
     failures: list[str] = []
     unobserved: list[str] = []
@@ -292,6 +313,14 @@ def evaluate(
         failures.append(f"forbid_routes: took {routed}")
     if case.tools_any_of and not set(case.tools_any_of) & set(seen):
         failures.append(f"tools_any_of: none of {case.tools_any_of} called, saw {seen}")
+    # Reason: a call that came back failed (search down, file missing) is not a pass.
+    outcomes = tool_outcomes(events)
+    not_ok = [t for t in case.tools_ok if outcomes.get(t) is False]
+    if not_ok:
+        failures.append(f"tools_ok: every call of {not_ok} failed")
+    # Reason: the old path's events carry no outcome; say so instead of passing silently.
+    if any(t not in outcomes for t in case.tools_ok):
+        unobserved.append("tools_ok")
     text = _reply_text(events)
     if case.reply == "required" and not text.strip():
         failures.append("reply: required but no non-empty result event")
