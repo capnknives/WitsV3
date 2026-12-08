@@ -16,7 +16,8 @@ def test_repeat_share_bounds():
 def test_repeat_share_ignores_case_and_punctuation():
     a = "The red door opened slowly; then nothing."
     b = "the RED door, opened slowly then nothing"
-    assert repeat_share(f"{a} {b}") > 0.3
+    # 10 five-word phrases; the last 3 repeat ones from the first sentence.
+    assert repeat_share(f"{a} {b}") == 0.3
 
 
 def test_repeated_phrases_ranks_and_skips_common_words():
