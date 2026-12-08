@@ -207,7 +207,7 @@ class WritesAFile:
     def __init__(self, projects: Path):
         self.projects = projects
 
-    async def run(self, message, conversation_history=None):
+    async def run(self, message, conversation_history=None, **_):
         target = self.projects / "writing" / f"{message}.md"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(" ".join(["word"] * 50), encoding="utf-8")
@@ -244,7 +244,7 @@ def test_runner_honours_case_timeout(tmp_path):
     case = GoldenCase(id="slowok", message="x", tags=["chat"], timeout_seconds=5)
 
     class Slow:
-        async def run(self, message, conversation_history=None):
+        async def run(self, message, conversation_history=None, **_):
             await asyncio.sleep(0.3)
             yield StreamData(type="result", content="done", source="fake")
 
