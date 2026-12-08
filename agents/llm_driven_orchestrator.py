@@ -37,9 +37,10 @@ class LLMDrivenOrchestrator(BaseOrchestratorAgent):
 
     # Hide WCCA-internal tools from the ReAct tool list (model misuses them for search).
     # Reason: write_long_text (C5a) is a native-loop tool offered per turn; this path has no
-    # such check, so it would reach for it on plain chat requests.
+    # such check, so it would reach for it on plain chat requests. load_skill needs the
+    # skill catalog, which only the native loop's system prompt carries.
     _ORCHESTRATOR_TOOL_EXCLUDE = frozenset(
-        {"intent_analysis", "json_manipulate", "write_long_text"}
+        {"intent_analysis", "json_manipulate", "write_long_text", "load_skill"}
     )
 
     def __init__(

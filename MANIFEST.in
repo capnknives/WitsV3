@@ -8,6 +8,7 @@ include .pre-commit-config.yaml
 recursive-include tests *
 recursive-include docs *
 recursive-include config *.yaml
+recursive-include config *.md
 recursive-include tools *.py
 recursive-include core *.py
 recursive-include agents *.py

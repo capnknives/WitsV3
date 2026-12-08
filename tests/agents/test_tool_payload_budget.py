@@ -14,8 +14,9 @@ from core.tool_call_guard import validate
 from core.tool_context import CONTEXT_PARAMS
 from core.tool_registry import ToolRegistry
 
-# Reason: raised from 8,800 for the 17th always-tier tool, write_long_text (WP C5a).
-MAX_PAYLOAD_CHARS = 9300
+# Reason: raised from 8,800 for the 17th always-tier tool, write_long_text (WP C5a), and
+# from 9,300 for the 18th, load_skill (WP C5, about 330 characters).
+MAX_PAYLOAD_CHARS = 9700
 MAX_TOOL_CHARS = 800
 EXCLUDE = NativeToolOrchestrator._ORCHESTRATOR_TOOL_EXCLUDE
 
@@ -50,7 +51,7 @@ def _has_keyword(schema: dict, key: str) -> bool:
 
 
 def test_always_payload_fits_the_budget(specs):
-    assert len(specs.payload) == len(ToolTierSettings().always) == 17
+    assert len(specs.payload) == len(ToolTierSettings().always) == 18
     assert len(json.dumps(specs.payload)) <= MAX_PAYLOAD_CHARS
     for tool in specs.payload:
         assert len(json.dumps(tool)) <= MAX_TOOL_CHARS, tool["function"]["name"]
