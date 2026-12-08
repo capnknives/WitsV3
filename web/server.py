@@ -527,7 +527,7 @@ def create_app(system) -> FastAPI:
                 tm_out = "cancelled"
                 # Reason: a stopped turn must not leave a user message without a reply.
                 # Sync calls only here: nothing may be awaited while the stream closes.
-                if conversation.messages[-1].role == "user":
+                if conversation.messages and conversation.messages[-1].role == "user":
                     conversation.add_message("assistant", STOPPED_REPLY)
                     _audit("chat_assistant", content=STOPPED_REPLY)
                     try:
