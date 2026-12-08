@@ -45,6 +45,7 @@ READ_ONLY_TOOLS = frozenset(
         "read_conversation_history",
         "knowledge_log_summary",
         "find_tools",
+        "load_skill",
     }
 )
 
@@ -71,6 +72,8 @@ WRITE_BLOCKED = (
 # - enhanced_reasoning draws on neural-web memory, so it is a private read.
 # - write_long_text calls only the local model and writes under projects/writing/, so it
 #   is "neither", like write_file.
+# - load_skill returns a shipped skill file from config/skills/, not owner data, and
+#   changes nothing, so it is "neither" and stays allowed on a tainted turn.
 # Setting the private fact never refuses a write by itself: write tools are "neither"
 # here and stay governed by the RT-3 rule above.
 TOOL_CLASSES: dict[str, str] = {
@@ -96,6 +99,7 @@ TOOL_CLASSES: dict[str, str] = {
     "ask_claude": "outbound",
     "write_file": "neither",
     "write_long_text": "neither",
+    "load_skill": "neither",
     "knowledge_log_add_fact": "neither",
     "promote_to_core_memory": "neither",
     "guest_set_age_band": "neither",
