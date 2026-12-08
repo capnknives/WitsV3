@@ -50,6 +50,9 @@ conversation:
     max_seconds: 600
     max_sections: 14
     min_words: 600  # offered only when the message names this many words, or asks to save a long piece
+  think_escalation:  # thinking on for the rest of a turn; a message starting with /think turns it on at once
+    enabled: true
+    after_failed_rounds: 2  # tool rounds where no call succeeded
 workspace:
   enabled: false  # needs WITSV3_WEB_TOKEN in .env; the ntfy topic is WITSV3_NTFY_TOPIC in .env
   db_path: var/data/workspace.db

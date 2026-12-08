@@ -208,6 +208,11 @@ the gate.
 - [ ] C6 Escalation. Thinking on for the same model first; then the heavy
   provider on an explicit command or two failed tool rounds, given a brief and
   file paths. Heavy provider is local or a free cloud model (needs 2.4).
+  The thinking step was built December 8, not yet measured on a model: after
+  two tool rounds in a turn where no call succeeded, or when the message starts
+  with `/think`, every later model call of that turn has thinking on
+  (`agents/native_escalation.py`, `conversation.think_escalation`). The heavy
+  provider step is not built and still waits on 2.4.
 - [ ] C7 Streaming and control in the UI. Token streaming, one collapsed
   activity line, a stop button, write-gate cards from the approval queue. Built
   with the UI overhaul packages.
@@ -357,7 +362,10 @@ characters; that is item 4 below.
    skill is `coding`. The audit is `docs/roadmap/prompt-audit-2026-12.md`: nothing
    left the prompt yet, and each paragraph's reason is recorded there with the next
    candidates to move after a PC run.
-6. C6 escalation by rule, C7 streaming, stop button and approval cards.
+6. C6 escalation by rule, C7 streaming, stop button and approval cards. The
+   thinking step of C6 was built December 8: thinking turns on for the rest of a
+   turn after two failed tool rounds or a leading `/think`. The heavy provider
+   still waits on 2.4.
 7. Memory (2.8), with the outside report's claims checked first. The old
    remember/recall rule is a red-team target.
 8. 2.3 single `wits` command, then 2.11 self-update.
