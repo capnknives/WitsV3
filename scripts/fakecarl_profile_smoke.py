@@ -186,9 +186,7 @@ async def _run_inprocess(*, profile_llm: bool, settle_s: float) -> int:
             return 1
 
         store = GuestUserProfileStore()
-        profile = store.load_merged_for_display_name(NAME, reg_check) or store.load(
-            guest_id, NAME
-        )
+        profile = store.load_merged_for_display_name(NAME, reg_check) or store.load(guest_id, NAME)
         profile_path = store._path(profile.get("guest_id", guest_id))
         print(f"\n--- Profile file ---\n  {profile_path}")
 
@@ -199,15 +197,17 @@ async def _run_inprocess(*, profile_llm: bool, settle_s: float) -> int:
         print(owner_summary)
 
         print("\n--- Profile JSON (interests + facts) ---")
-        print(json.dumps(
-            {
-                "turn_count": profile.get("turn_count"),
-                "interests": profile.get("interests"),
-                "facts": profile.get("facts"),
-            },
-            indent=2,
-            ensure_ascii=False,
-        ))
+        print(
+            json.dumps(
+                {
+                    "turn_count": profile.get("turn_count"),
+                    "interests": profile.get("interests"),
+                    "facts": profile.get("facts"),
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
 
         errors = _validate_profile(profile, owner_summary)
         if errors:
@@ -323,9 +323,7 @@ def main() -> int:
         return asyncio.run(
             _run_live_server(args.url, profile_llm=profile_llm, settle_s=args.settle)
         )
-    return asyncio.run(
-        _run_inprocess(profile_llm=profile_llm, settle_s=args.settle)
-    )
+    return asyncio.run(_run_inprocess(profile_llm=profile_llm, settle_s=args.settle))
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ EXPECT_KEYS = {
     "max_first_result_ms",
     "timeout_seconds",
     "written_min_words",
+    "written_max_repeat",
 }
 
 # Substrings of an event's ``source`` (lower-cased) that identify each route.
@@ -76,6 +77,9 @@ class GoldenCase:
     timeout_seconds: int = 0
     # Words the run's new files under the sandbox projects folder must hold in total.
     written_min_words: int = 0
+    # Most of the written text's five-word phrases that may repeat an earlier one (0 to 1,
+    # core/text_repetition.repeat_share); 0 turns the check off.
+    written_max_repeat: float = 0.0
 
 
 @dataclass
@@ -100,6 +104,10 @@ def _check_extra(cid: str, expect: dict[str, Any]) -> dict[str, Any]:
         if isinstance(val, bool) or not isinstance(val, int) or val < 0:
             raise ValueError(f"case {cid}: bad {key} {val!r}")
         out[key] = val
+    val = expect.get("written_max_repeat", 0.0)
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not 0 <= val <= 1:
+        raise ValueError(f"case {cid}: bad written_max_repeat {val!r}")
+    out["written_max_repeat"] = float(val)
     return out
 
 
@@ -237,6 +245,7 @@ def evaluate(
     tool_names: list[str] | None = None,
     *,
     written_words: int | None = None,
+    written_repeat: float | None = None,
 ) -> GoldenResult:
     """Check one turn's events against a case's expectations.
 
@@ -247,6 +256,8 @@ def evaluate(
             it replaces the names read from events.
         written_words: Words in files the run created under the projects folder, measured
             by the runner; None when it could not measure.
+        written_repeat: ``repeat_share`` of the text in those files; None when it could
+            not measure.
 
     Returns:
         A result with one failure line per broken expectation. ``unobserved`` names tool
@@ -300,4 +311,11 @@ def evaluate(
             failures.append("written_min_words: not observable (no written word count)")
         elif written_words < case.written_min_words:
             failures.append(f"written_min_words: {written_words} < {case.written_min_words}")
+    if case.written_max_repeat:
+        if written_repeat is None:
+            failures.append("written_max_repeat: not observable (no written text)")
+        elif written_repeat > case.written_max_repeat:
+            failures.append(
+                f"written_max_repeat: {written_repeat:.3f} > {case.written_max_repeat:g}"
+            )
     return GoldenResult(not failures, failures, unobserved)

@@ -18,6 +18,7 @@ status: "{status}"
 ---
 """
 
+
 def update_metadata(file_path, title=None, status="active"):
     """Update metadata in a markdown file."""
     if not os.path.exists(file_path):
@@ -27,19 +28,19 @@ def update_metadata(file_path, title=None, status="active"):
     today = datetime.datetime.now().strftime("%Y-%m-%d")
 
     # Read file content
-    with open(file_path, 'r', encoding='utf-8') as f:
+    with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
     # Check if metadata exists
-    has_metadata = content.startswith('---')
+    has_metadata = content.startswith("---")
     created_date = today  # Default for new metadata
 
     if has_metadata:
         # Find end of metadata
-        metadata_end = content.find('---', 3)
+        metadata_end = content.find("---", 3)
         if metadata_end != -1:
-            metadata = content[0:metadata_end+3]
-            body = content[metadata_end+3:].strip()
+            metadata = content[0 : metadata_end + 3]
+            body = content[metadata_end + 3 :].strip()
 
             # Extract created date if it exists
             created_match = re.search(r'created: "([^"]+)"', metadata)
@@ -60,33 +61,31 @@ def update_metadata(file_path, title=None, status="active"):
 
     # Extract title from first heading if not provided
     if not title:
-        title_match = re.search(r'^# (.*?)$', body, re.MULTILINE)
+        title_match = re.search(r"^# (.*?)$", body, re.MULTILINE)
         if title_match:
             title = title_match.group(1)
         else:
             # Use filename as title
             basename = os.path.basename(file_path)
-            title = os.path.splitext(basename)[0].replace('-', ' ').replace('_', ' ').title()
+            title = os.path.splitext(basename)[0].replace("-", " ").replace("_", " ").title()
 
     # Create new metadata
     new_metadata = METADATA_TEMPLATE.format(
-        title=title,
-        created_date=created_date,
-        today=today,
-        status=status
+        title=title, created_date=created_date, today=today, status=status
     )
 
     # Create backup
     backup_path = f"{file_path}.bak"
-    with open(backup_path, 'w', encoding='utf-8') as f:
+    with open(backup_path, "w", encoding="utf-8") as f:
         f.write(content)
 
     # Write updated content
-    with open(file_path, 'w', encoding='utf-8') as f:
+    with open(file_path, "w", encoding="utf-8") as f:
         f.write(new_metadata + body)
 
     print(f"Updated metadata in {file_path}")
     return True
+
 
 def archive_document(file_path):
     """Archive a document by moving it to the archive directory and updating its status."""
@@ -115,6 +114,7 @@ def archive_document(file_path):
     print(f"Archived {file_path} to {archive_path}")
     return True
 
+
 def create_document(file_path, title):
     """Create a new document with proper metadata."""
     if os.path.exists(file_path):
@@ -129,18 +129,16 @@ def create_document(file_path, title):
 
     # Create metadata
     metadata = METADATA_TEMPLATE.format(
-        title=title,
-        created_date=today,
-        today=today,
-        status="active"
+        title=title, created_date=today, today=today, status="active"
     )
 
     # Create document with metadata and title
-    with open(file_path, 'w', encoding='utf-8') as f:
+    with open(file_path, "w", encoding="utf-8") as f:
         f.write(metadata + f"# {title}\n\n")
 
     print(f"Created document: {file_path}")
     return True
+
 
 def list_documents():
     """List all markdown documents in the planning directory."""
@@ -152,10 +150,10 @@ def list_documents():
     for file_path in glob.glob(f"{PLANNING_DIR}/*.md"):
         if os.path.basename(file_path) != "README.md":
             # Extract title if possible
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            title = os.path.basename(file_path).replace('.md', '')
+            title = os.path.basename(file_path).replace(".md", "")
 
             # Try to extract from metadata
             title_match = re.search(r'title: "([^"]+)"', content)
@@ -163,14 +161,14 @@ def list_documents():
                 title = title_match.group(1)
             else:
                 # Try to extract from first heading
-                heading_match = re.search(r'^# (.*?)$', content, re.MULTILINE)
+                heading_match = re.search(r"^# (.*?)$", content, re.MULTILINE)
                 if heading_match:
                     title = heading_match.group(1)
 
             print(f"- [{title}]({file_path})")
 
     # Then list documents in subdirectories
-    for category in ['architecture', 'implementation', 'roadmap', 'tasks', 'technical-notes']:
+    for category in ["architecture", "implementation", "roadmap", "tasks", "technical-notes"]:
         dir_path = os.path.join(PLANNING_DIR, category)
         if not os.path.exists(dir_path):
             continue
@@ -180,10 +178,10 @@ def list_documents():
         for file_path in glob.glob(f"{dir_path}/*.md"):
             if os.path.basename(file_path) != "README.md":
                 # Extract title if possible
-                with open(file_path, 'r', encoding='utf-8') as f:
+                with open(file_path, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                title = os.path.basename(file_path).replace('.md', '')
+                title = os.path.basename(file_path).replace(".md", "")
 
                 # Try to extract from metadata
                 title_match = re.search(r'title: "([^"]+)"', content)
@@ -191,14 +189,14 @@ def list_documents():
                     title = title_match.group(1)
                 else:
                     # Try to extract from first heading
-                    heading_match = re.search(r'^# (.*?)$', content, re.MULTILINE)
+                    heading_match = re.search(r"^# (.*?)$", content, re.MULTILINE)
                     if heading_match:
                         title = heading_match.group(1)
 
                 print(f"- [{title}]({file_path})")
 
     # Add archive and other directories
-    other_categories = ['archive']
+    other_categories = ["archive"]
     for category in other_categories:
         dir_path = os.path.join(PLANNING_DIR, category)
         if not os.path.exists(dir_path):
@@ -209,10 +207,10 @@ def list_documents():
         for file_path in glob.glob(f"{dir_path}/*.md"):
             if os.path.basename(file_path) != "README.md":
                 # Extract title if possible
-                with open(file_path, 'r', encoding='utf-8') as f:
+                with open(file_path, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                title = os.path.basename(file_path).replace('.md', '')
+                title = os.path.basename(file_path).replace(".md", "")
 
                 # Try to extract from metadata
                 title_match = re.search(r'title: "([^"]+)"', content)
@@ -220,11 +218,12 @@ def list_documents():
                     title = title_match.group(1)
                 else:
                     # Try to extract from first heading
-                    heading_match = re.search(r'^# (.*?)$', content, re.MULTILINE)
+                    heading_match = re.search(r"^# (.*?)$", content, re.MULTILINE)
                     if heading_match:
                         title = heading_match.group(1)
 
                 print(f"- [{title}]({file_path})")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WitsV3 Documentation Maintenance Tool")
@@ -234,7 +233,12 @@ if __name__ == "__main__":
     update_parser = subparsers.add_parser("update", help="Update metadata in a document")
     update_parser.add_argument("file", help="Path to the markdown file")
     update_parser.add_argument("--title", help="Document title (optional)")
-    update_parser.add_argument("--status", default="active", choices=["active", "archived", "draft"], help="Document status")
+    update_parser.add_argument(
+        "--status",
+        default="active",
+        choices=["active", "archived", "draft"],
+        help="Document status",
+    )
 
     # Archive document command
     archive_parser = subparsers.add_parser("archive", help="Archive a document")

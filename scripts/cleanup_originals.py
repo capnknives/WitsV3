@@ -18,13 +18,14 @@ FILE_MAPPING = {
     "DEBUG_SETUP_COMPLETE.md": "docs/technical-notes/setup-completion.md",
     "CLAUDE_EVOLUTION_PROMPT.md": "docs/implementation/claude-evolution-prompt.md",
     "AUTHENTICATION_STATUS.md": "docs/technical-notes/authentication-status.md",
-    "copper-scroll-adaptive-llm.md": "docs/implementation/adaptive-llm-design.md"
+    "copper-scroll-adaptive-llm.md": "docs/implementation/adaptive-llm-design.md",
 }
 
 # Files to ignore during cleanup
 IGNORE_FILES = [
     "README.md",  # Keep main README
 ]
+
 
 def cleanup_files():
     """Check which files have been migrated and delete original files."""
@@ -40,7 +41,9 @@ def cleanup_files():
 
         # Check if destination file exists
         if not os.path.exists(destination):
-            print(f"WARNING: Destination file {destination} does not exist. Will not delete {source}.")
+            print(
+                f"WARNING: Destination file {destination} does not exist. Will not delete {source}."
+            )
             continue
 
         # Create a backup directory if it doesn't exist
@@ -55,6 +58,7 @@ def cleanup_files():
         # Delete the original file
         os.remove(source)
         print(f"Deleted: {source}")
+
 
 if __name__ == "__main__":
     print("Starting cleanup of original markdown files...")

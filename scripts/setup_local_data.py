@@ -51,8 +51,10 @@ def setup_local_data():
 
     print("\n🎉 Local data setup complete!")
     print("\n📝 Runtime data lives under var/ (data, documents, exports, logs, workspace, cache).")
-    print("Personal files are gitignored. To reset memory, delete var/data/wits_memory.json "
-          "and var/data/neural_web.json — they will be recreated from templates.")
+    print(
+        "Personal files are gitignored. To reset memory, delete var/data/wits_memory.json "
+        "and var/data/neural_web.json — they will be recreated from templates."
+    )
 
 
 if __name__ == "__main__":

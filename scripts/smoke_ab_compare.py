@@ -19,7 +19,6 @@ from core.runtime_paths import ensure_runtime_layout, exports_dir, sessions_dir,
 from core.smoke_metrics import get_report, reset_report, smoke_metrics_enabled
 from scripts.smoke_harness import filter_scenarios, load_scenarios, run_scenarios
 
-
 AB_SCENARIOS = ("orch-sqrt", "orch-codebase", "orch-edge")
 
 
@@ -100,10 +99,14 @@ async def main() -> int:
     else:
         print("\n--- json_react ---")
         for sid, m in sorted(json_run["metrics"].items()):
-            print(f"  {sid}: llm={m.get('llm_calls')} react={m.get('react_iterations')} ms={m.get('wall_ms')}")
+            print(
+                f"  {sid}: llm={m.get('llm_calls')} react={m.get('react_iterations')} ms={m.get('wall_ms')}"
+            )
         print("\n--- ollama_native ---")
         for sid, m in sorted(native_run["metrics"].items()):
-            print(f"  {sid}: llm={m.get('llm_calls')} react={m.get('react_iterations')} ms={m.get('wall_ms')}")
+            print(
+                f"  {sid}: llm={m.get('llm_calls')} react={m.get('react_iterations')} ms={m.get('wall_ms')}"
+            )
         print(f"\nGate: {'PASS' if gate_ok else 'FAIL'}")
         for r in gate_reasons:
             print(f"  - {r}")

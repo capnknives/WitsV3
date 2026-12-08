@@ -6,12 +6,13 @@ from core.config import load_config
 from core.memory_manager import MemoryManager
 from core.llm_interface import get_llm_interface
 
+
 async def test_automatic_pruning():
     """Test that automatic pruning triggers when adding segments."""
     print("🔧 Testing Automatic Memory Pruning...")
 
     # Load config
-    config = load_config('config.yaml')
+    config = load_config("config.yaml")
 
     # Set very aggressive pruning settings for testing
     config.memory_manager.enable_auto_pruning = True
@@ -37,9 +38,10 @@ async def test_automatic_pruning():
         await memory_manager.add_memory(
             type="TEST_AUTO_PRUNE",
             source="test_script",
-            content_text=f"This is test segment {i} with some content to see if automatic pruning works. " * 20,  # Make it large
+            content_text=f"This is test segment {i} with some content to see if automatic pruning works. "
+            * 20,  # Make it large
             importance=0.9,  # High importance to see if it gets kept
-            metadata={"test_batch": i}
+            metadata={"test_batch": i},
         )
 
         # Check if pruning happened
@@ -63,6 +65,7 @@ async def test_automatic_pruning():
         print("✅ Automatic size-based pruning worked!")
     else:
         print("❌ Size-based pruning may not have triggered")
+
 
 if __name__ == "__main__":
     asyncio.run(test_automatic_pruning())

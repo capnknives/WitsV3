@@ -360,3 +360,26 @@ def test_long_writing_cases():
         assert _loaded(cid).tools == "none", cid
     for cid in ("write-short-named-length", "write-capped-explanation"):
         assert _loaded(cid).tools == "none" and "write_long_text" in _loaded(cid).forbid_tools
+
+
+def test_written_max_repeat():
+    c = case(written_max_repeat=0.08)
+    assert evaluate(c, [ev("result", content="ok")], written_repeat=0.05).passed
+    res = evaluate(c, [ev("result", content="ok")], written_repeat=0.2)
+    assert res.failures == ["written_max_repeat: 0.200 > 0.08"]
+    res = evaluate(c, [ev("result", content="ok")])
+    assert not res.passed and "not observable" in res.failures[0]
+    assert evaluate(case(), [ev("result", content="ok")], written_repeat=0.9).passed
+
+
+def test_written_max_repeat_validates(tmp_path):
+    f = tmp_path / "t.yaml"
+    ok = "- id: a\n  message: hi\n  tags: [writing]\n  expect: {%s}\n"
+    for bad in ("written_max_repeat: 2", "written_max_repeat: -0.1", "written_max_repeat: x"):
+        f.write_text(ok % bad, encoding="utf-8")
+        with pytest.raises(ValueError, match="a: bad written_max_repeat"):
+            load_cases(f)
+    f.write_text(ok % "written_max_repeat: 0.08", encoding="utf-8")
+    assert load_cases(f)[0].written_max_repeat == 0.08
+    for cid in ("owner-story-great-war", "write-long-guide"):
+        assert _loaded(cid).written_max_repeat == 0.08

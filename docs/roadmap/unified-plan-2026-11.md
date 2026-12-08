@@ -338,7 +338,14 @@ characters; that is item 4 below.
 3. C5a: over-triggering fixed in code (December 8); merge, then confirm with a PC golden run.
 4. Writing quality: named characters and a setting from the outline step,
    distinct events per section, a note of what is already covered, and a
-   repeated-phrase check in the golden set.
+   repeated-phrase check in the golden set. Built December 8 on top of C5a, not yet
+   measured on a model: the plan now opens with note lines (`Characters:` and
+   `Setting:` for a story, `Reader:` and `Key points:` otherwise) that every section
+   prompt carries; each section ends with a `COVERED:` line that code strips from the
+   file and feeds to the next sections (last five); phrases the piece has already used
+   three times are named so the next section avoids them; the result reports
+   `repeat_share` (`core/text_repetition.py`). The two long golden cases fail above
+   0.08 (`written_max_repeat`), a first guess to set from the first PC run.
 5. C5 coding skill: aim for structure by default (functions or classes, not
    one flat script), check its own work, name what must be installed, say
    what was and was not tested. Prompt audit with it: the task-specific

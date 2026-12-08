@@ -1,9 +1,15 @@
 """write_long_text: long-form writing driven by code, not by the chat loop (WP C5a).
 
 The resident model has an 8,192-token context, so a long piece cannot be written part by
-part inside one turn. This tool asks for an outline, then writes each section in a fresh
-model call that sees only the brief, the outline and the end of the previous section, and
+part inside one turn. This tool asks for a plan, then writes each section in a fresh
+model call that sees only the brief, the plan and the end of the previous section, and
 appends each section to ``<projects>/writing/<slug>.md`` as soon as it is written.
+
+Writing quality (December 2026): the plan starts with notes (named characters and a
+setting for a story; the reader and key points otherwise) that every section must keep
+to, each section must cover a different event, each section reports in one line what it
+covered so later sections do not retell it, and phrases the piece already repeats are
+named so the next section avoids them.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ import aiofiles
 
 from core.base_tool import BaseTool
 from core.llm_interface import LLMMessage
+from core.text_repetition import repeat_share, repeated_phrases
 from core.tool_context import tool_user_role
 
 WORDS_PER_SECTION = 450
@@ -30,6 +37,13 @@ OPENING_WORDS = 60
 BRIEF_CHARS = 2000
 TITLE_CHARS = 120
 OUTLINE_LINE_CHARS = 160
+NOTE_LINES = 4
+NOTE_LINE_CHARS = 200
+COVERED_KEEP = 5
+COVERED_CHARS = 160
+AVOID_PHRASES = 5
+# Reason: room for the closing "COVERED:" line on top of the section itself.
+COVERED_WORDS = 30
 _RESERVED = frozenset(
     {"con", "prn", "aux", "nul"}
     | {f"com{i}" for i in range(1, 10)}
@@ -37,6 +51,24 @@ _RESERVED = frozenset(
 )
 _MARKER_RE = re.compile(r"^\s*(?:[-*•]|\d+[.):]|#+)\s+")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_NOTE_LABELS = frozenset(
+    {
+        "characters",
+        "character",
+        "cast",
+        "setting",
+        "place",
+        "time",
+        "world",
+        "reader",
+        "readers",
+        "audience",
+        "key points",
+        "points",
+        "tone",
+    }
+)
+_COVERED_RE = re.compile(r"^[ \t*_#>-]*covered[ \t*_]*:[ \t*_]*(.*)$", re.IGNORECASE | re.MULTILINE)
 _SYSTEM = "You are a skilled writer. Write only what is asked, with no commentary."
 
 
@@ -58,23 +90,79 @@ def slugify(title: str) -> str:
     return f"text-{slug}" if slug in _RESERVED else slug
 
 
-def parse_outline(text: str, wanted: int, title: str) -> list[str]:
-    """Section lines from the model's outline, at most ``wanted``.
+_NUMBERED_RE = re.compile(r"^\s*\d+[.):]\s+")
 
-    A line counts when it starts with a bullet or number, or reads "heading: summary".
-    Preamble such as "Here is the outline:" is skipped. When nothing parses, ``wanted``
-    generic sections named from the title are returned instead.
+
+def _is_note_label(head: str) -> bool:
+    return head.replace("*", "").replace("#", "").strip().lower() in _NOTE_LABELS
+
+
+def _split_plan(text: str) -> tuple[list[str], list[str]]:
+    """Split the model's plan into note lines and section lines.
+
+    A note is a "Characters:", "Setting:", "Reader:" (and similar) line. A note label
+    with nothing after it starts a block: the bulleted lines under it ("- Ana: a pilot")
+    join that note until the next numbered line, so a character list is never read as
+    sections.
     """
-    lines: list[str] = []
+    notes: list[str] = []
+    sections: list[str] = []
+    block = ""
     for raw in _THINK_RE.sub("", text or "").splitlines():
         marked = _MARKER_RE.match(raw)
         line = (raw[marked.end() :] if marked else raw).replace("**", "").strip()
         head, sep, rest = line.partition(":")
+        if sep and _is_note_label(head):
+            label = head.replace("#", "").strip().capitalize()
+            block = "" if rest.strip() else label
+            if rest.strip():
+                notes.append(f"{label}: {rest.strip()}")
+            continue
+        if block and line and not _NUMBERED_RE.match(raw):
+            if notes and notes[-1].startswith(f"{block}:"):
+                notes[-1] = f"{notes[-1]}; {line}"
+            else:
+                notes.append(f"{block}: {line}")
+            continue
+        block = ""
         if line and (marked or (sep and head.strip() and rest.strip())):
-            lines.append(line[:OUTLINE_LINE_CHARS].rstrip())
+            sections.append(line[:OUTLINE_LINE_CHARS].rstrip())
+    return [n[:NOTE_LINE_CHARS] for n in notes[:NOTE_LINES]], sections
+
+
+def parse_outline(text: str, wanted: int, title: str) -> list[str]:
+    """Section lines from the model's plan, at most ``wanted``.
+
+    A line counts when it starts with a bullet or number, or reads "heading: summary";
+    note lines (see ``parse_notes``) never count. Preamble such as "Here is the outline:"
+    is skipped. When nothing parses, ``wanted`` generic sections named from the title are
+    returned instead.
+    """
+    lines = _split_plan(text)[1]
     if not lines:
         return [f"Part {i} of {title}: continue the piece" for i in range(1, wanted + 1)]
     return lines[:wanted]
+
+
+def parse_notes(text: str) -> list[str]:
+    """The plan's note lines ("Characters: ...", "Setting: ...", "Reader: ..."), in order.
+
+    At most ``NOTE_LINES`` lines of ``NOTE_LINE_CHARS`` characters; empty when the model
+    wrote none, in which case the sections are written without notes.
+    """
+    return _split_plan(text)[0]
+
+
+def split_covered(text: str) -> tuple[str, str]:
+    """Split a section into its prose and the "COVERED:" line the model was asked for.
+
+    Every "COVERED:" line is removed from the prose; the last one's sentence is returned
+    (cut to ``COVERED_CHARS``), or "" when there was none.
+    """
+    found = [m.group(1).strip() for m in _COVERED_RE.finditer(text or "")]
+    prose = _COVERED_RE.sub("", text or "").strip()
+    covered = next((c for c in reversed(found) if c), "")
+    return prose, covered[:COVERED_CHARS].rstrip()
 
 
 def count_words(text: str) -> int:
@@ -180,6 +268,7 @@ class LongWritingTool(BaseTool):
         except Exception as exc:  # noqa: BLE001 - any model failure ends the piece
             planned, error = "", _failure(exc)
         outline = parse_outline(planned, wanted, title)
+        plan = Plan(outline, parse_notes(planned))
         per_section = max(1, round(target / len(outline)))
         for idx in range(len(outline)):
             if error:
@@ -187,16 +276,20 @@ class LongWritingTool(BaseTool):
             if self.clock() >= deadline:
                 error = "time limit reached"
                 break
-            args = (title, brief, outline, idx, written, per_section, config, deadline)
+            args = (title, brief, plan, idx, written, per_section, config, deadline)
             try:
-                text = await self._section(*args)
+                text, covered = split_covered(await self._section(*args))
                 if count_words(text) < MIN_SECTION_WORDS:
-                    text = await self._section(*args)
+                    text, covered = split_covered(await self._section(*args))
             except Exception as exc:  # noqa: BLE001 - failed, not retried, writing stops
                 error = _failure(exc)
                 break
             if count_words(text) < MIN_SECTION_WORDS:
                 continue
+            # Reason: without the model's own line nothing is added; the outline's "(written)"
+            # mark already names the section, and repeating it would only cost prompt.
+            if covered:
+                plan.covered.append(covered)
             head = f"# {title}\n\n" if not written else "\n\n"
             async with aiofiles.open(path, "a", encoding="utf-8") as f:
                 await f.write(head + text)
@@ -215,6 +308,7 @@ class LongWritingTool(BaseTool):
             "target_words": target,
             "complete": not error and len(written) == len(outline) and words >= 0.8 * target,
             "opening": " ".join(body.split()[:OPENING_WORDS]),
+            "repeat_share": round(repeat_share(body), 3),
         }
         if error:
             result["error"] = error
@@ -246,42 +340,90 @@ class LongWritingTool(BaseTool):
     ) -> str:
         prompt = (
             f"Plan a piece titled '{title}'.\nBrief: {brief}\n\n"
-            f"Write exactly {wanted} numbered lines, one per section, in reading order, each "
-            "as 'heading: one-sentence summary'. Output only the lines."
+            "First write two or three note lines. For a story: 'Characters:' the main "
+            "characters, each with a name and one trait, and 'Setting:' where and when it "
+            "happens. For anything else: 'Reader:' who it is for, and 'Key points:' what it "
+            f"must cover.\nThen write exactly {wanted} numbered lines, one per section, in "
+            "reading order, each as 'heading: one-sentence summary'. Each section covers a "
+            "different event or point; no two sections cover the same ground. Output only "
+            "these lines."
         )
-        return await self._call(prompt, 40 * wanted, config, deadline)
+        return await self._call(prompt, 40 * wanted + 120, config, deadline)
 
     async def _section(
         self,
         title: str,
         brief: str,
-        outline: list[str],
+        plan: Plan,
         idx: int,
         written: list[str],
         words: int,
         config: Any,
         deadline: float,
     ) -> str:
-        # Reason: the outline goes in once; "(written)" marks the sections already done, so
-        # their outline lines double as the summaries of what came before.
-        plan = "\n".join(
-            f"{i + 1}. {line}{' (written)' if i < idx else ''}" for i, line in enumerate(outline)
+        return await self._call(
+            section_prompt(title, brief, plan, idx, written, words),
+            words + COVERED_WORDS,
+            config,
+            deadline,
         )
-        parts = [f"You are writing '{title}'.\nBrief: {brief}\n\nOutline:\n{plan}"]
-        if written:
-            tail = " ".join(written[-1].split()[-TAIL_WORDS:])
-            parts.append(f"The previous section ended:\n...{tail}")
-        ending = (
-            "This is the last section: bring the piece to its end."
-            if idx == len(outline) - 1
-            else "Do not end the piece; later sections follow."
-        )
-        parts.append(
-            f"Write section {idx + 1} of {len(outline)} only, about {words} words. Prose "
-            "only, continuing smoothly; no headings unless this kind of text needs them, no "
-            f"title, no commentary. {ending}"
-        )
-        return await self._call("\n\n".join(parts), words, config, deadline)
+
+
+class Plan:
+    """The piece's plan: section lines, note lines, and what each written section covered.
+
+    Reason: a plain class, not a dataclass. The tool registry runs each tools module
+    without registering it in sys.modules, and a dataclass in such a module fails to
+    build under postponed annotations, so the whole module (and write_long_text) would
+    be skipped at startup.
+    """
+
+    def __init__(self, outline: list[str], notes: list[str], covered: list[str] | None = None):
+        self.outline = outline
+        self.notes = notes
+        self.covered = covered if covered is not None else []
+
+
+def section_prompt(
+    title: str, brief: str, plan: Plan, idx: int, written: list[str], words: int
+) -> str:
+    """The prompt for section ``idx``: brief, notes, plan, what is covered, what to avoid."""
+    outline = plan.outline
+    # Reason: the outline goes in once; "(written)" marks the sections already done.
+    lines = "\n".join(
+        f"{i + 1}. {line}{' (written)' if i < idx else ''}" for i, line in enumerate(outline)
+    )
+    parts = [f"You are writing '{title}'.\nBrief: {brief}"]
+    if plan.notes:
+        notes = "\n".join(plan.notes)
+        parts.append(f"Notes (keep to these; use the same names throughout):\n{notes}")
+    parts.append(f"Outline:\n{lines}")
+    if plan.covered:
+        # Reason: only the latest few, so the prompt stays bounded on a 14-section piece;
+        # the outline's "(written)" marks still name every earlier section.
+        done = "\n".join(f"- {c}" for c in plan.covered[-COVERED_KEEP:])
+        parts.append(f"Already covered (do not retell these events):\n{done}")
+    if written:
+        tail = " ".join(written[-1].split()[-TAIL_WORDS:])
+        parts.append(f"The previous section ended:\n...{tail}")
+        overused = repeated_phrases("\n".join(written), limit=AVOID_PHRASES)
+        if overused:
+            quoted = ", ".join(f'"{p}"' for p in overused)
+            parts.append(f"Phrases already used too often; do not use them again: {quoted}")
+    ending = (
+        "This is the last section: bring the piece to its end."
+        if idx == len(outline) - 1
+        else "Do not end the piece; later sections follow."
+    )
+    parts.append(
+        f"Write section {idx + 1} of {len(outline)} only, about {words} words. Prose "
+        "only, continuing smoothly; show events through what the characters do and say "
+        "where the piece is a story; something new must happen in this section. No "
+        f"headings unless this kind of text needs them, no title, no commentary. {ending} "
+        "Then, on its own last line, write 'COVERED:' and one sentence saying what "
+        "happens in this section."
+    )
+    return "\n\n".join(parts)
 
 
 def _failure(exc: BaseException) -> str:

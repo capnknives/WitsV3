@@ -48,7 +48,9 @@ def skip(name: str, detail: str) -> None:
     print(f"  SKIP  {name} — {detail}")
 
 
-async def collect_streams(agent, user_input: str, conversation: ConversationHistory, session_id: str):
+async def collect_streams(
+    agent, user_input: str, conversation: ConversationHistory, session_id: str
+):
     """Yield all stream chunks; return (final_text, all_content, tool_names)."""
     parts: list[str] = []
     tool_hits: list[str] = []

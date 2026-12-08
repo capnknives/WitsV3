@@ -22,6 +22,7 @@ from core.auth_manager import AuthManager, generate_new_token, verify_auth
 from tools.network_control_tool import NetworkControlTool
 from core.personality_manager import PersonalityManager
 
+
 class TestAuthenticationSystem:
     """Test suite for authentication system"""
 
@@ -44,28 +45,28 @@ class TestAuthenticationSystem:
 
         # Create temporary config for testing
         self.temp_config = {
-            'security': {
-                'python_execution_network_access': False,
-                'python_execution_subprocess_access': False,
-                'authorized_network_override_user': 'richard_elliot',
-                'ethics_system_enabled': True,
-                'ethics_override_authorized_user': 'richard_elliot',
-                'auth_token_hash': self.test_token_hash,
-                'require_auth_for_network_control': True,
-                'require_auth_for_ethics_override': True
+            "security": {
+                "python_execution_network_access": False,
+                "python_execution_subprocess_access": False,
+                "authorized_network_override_user": "richard_elliot",
+                "ethics_system_enabled": True,
+                "ethics_override_authorized_user": "richard_elliot",
+                "auth_token_hash": self.test_token_hash,
+                "require_auth_for_network_control": True,
+                "require_auth_for_ethics_override": True,
             }
         }
 
         # Backup original configs (both get overwritten during the tests)
-        if os.path.exists('config.yaml'):
-            with open('config.yaml', 'r') as f:
+        if os.path.exists("config.yaml"):
+            with open("config.yaml", "r") as f:
                 self.original_config = f.read()
-        if os.path.exists('config/ethics_overlay.yaml'):
-            with open('config/ethics_overlay.yaml', 'r') as f:
+        if os.path.exists("config/ethics_overlay.yaml"):
+            with open("config/ethics_overlay.yaml", "r") as f:
                 self.original_ethics_config = f.read()
 
         # Write test config
-        with open('config.yaml', 'w') as f:
+        with open("config.yaml", "w") as f:
             yaml.safe_dump(self.temp_config, f)
 
         # load_config() overrides auth_token_hash from the environment
@@ -78,6 +79,7 @@ class TestAuthenticationSystem:
         # AuthManager singleton with the real hash — drop it so verify_auth
         # rebuilds one that sees the test hash.
         import core.auth_manager as auth_manager_module
+
         auth_manager_module._auth_manager = None
 
         print(f"✅ Test token generated: {self.test_token[:16]}...")
@@ -89,10 +91,10 @@ class TestAuthenticationSystem:
 
         # Restore original configs and environment
         if self.original_config:
-            with open('config.yaml', 'w') as f:
+            with open("config.yaml", "w") as f:
                 f.write(self.original_config)
         if self.original_ethics_config:
-            with open('config/ethics_overlay.yaml', 'w') as f:
+            with open("config/ethics_overlay.yaml", "w") as f:
                 f.write(self.original_ethics_config)
 
         if self.original_env_hash is None:
@@ -102,6 +104,7 @@ class TestAuthenticationSystem:
 
         # Drop the singleton built against the test hash
         import core.auth_manager as auth_manager_module
+
         auth_manager_module._auth_manager = None
 
         print("✅ Test environment cleaned up")
@@ -138,11 +141,15 @@ class TestAuthenticationSystem:
         auth_manager = AuthManager()
 
         # Test with correct token
-        assert auth_manager.verify_token(self.test_token, "richard_elliot"), "Valid token should verify"
+        assert auth_manager.verify_token(
+            self.test_token, "richard_elliot"
+        ), "Valid token should verify"
 
         # Test with incorrect token
         wrong_token = generate_new_token()
-        assert not auth_manager.verify_token(wrong_token, "richard_elliot"), "Invalid token should not verify"
+        assert not auth_manager.verify_token(
+            wrong_token, "richard_elliot"
+        ), "Invalid token should not verify"
 
         # Test with empty token
         assert not auth_manager.verify_token("", "richard_elliot"), "Empty token should not verify"
@@ -205,15 +212,13 @@ class TestAuthenticationSystem:
 
         # Create temporary ethics config
         ethics_config = {
-            'ethics_overlay': {
-                'name': 'Test Ethics Framework',
-                'testing_framework': {
-                    'authorized_override_user': 'richard_elliot'
-                }
+            "ethics_overlay": {
+                "name": "Test Ethics Framework",
+                "testing_framework": {"authorized_override_user": "richard_elliot"},
             }
         }
 
-        with open('config/ethics_overlay.yaml', 'w') as f:
+        with open("config/ethics_overlay.yaml", "w") as f:
             yaml.safe_dump(ethics_config, f)
 
         personality_manager = PersonalityManager()
@@ -223,11 +228,15 @@ class TestAuthenticationSystem:
         assert not result, "Ethics override without auth should fail"
 
         # Test override with wrong token (should fail)
-        result = personality_manager.enable_ethics_override("richard_elliot", "testing", 60, "wrong_token")
+        result = personality_manager.enable_ethics_override(
+            "richard_elliot", "testing", 60, "wrong_token"
+        )
         assert not result, "Ethics override with wrong token should fail"
 
         # Test override with correct auth (should work)
-        result = personality_manager.enable_ethics_override("richard_elliot", "testing", 60, self.test_token)
+        result = personality_manager.enable_ethics_override(
+            "richard_elliot", "testing", 60, self.test_token
+        )
         assert result, "Ethics override with correct auth should work"
 
         print("✅ Ethics override authentication tests passed")
@@ -240,9 +249,9 @@ class TestAuthenticationSystem:
 
         # Test disabling auth requirements
         test_config = self.temp_config.copy()
-        test_config['security']['require_auth_for_network_control'] = False
+        test_config["security"]["require_auth_for_network_control"] = False
 
-        with open('config.yaml', 'w') as f:
+        with open("config.yaml", "w") as f:
             yaml.safe_dump(test_config, f)
         # AuthManager caches its config at creation — rebuild the singleton
         # so verify_auth sees the rewritten config.yaml
@@ -254,8 +263,8 @@ class TestAuthenticationSystem:
         assert result["success"], "Network control should work without auth when disabled"
 
         # Restore auth requirement
-        test_config['security']['require_auth_for_network_control'] = True
-        with open('config.yaml', 'w') as f:
+        test_config["security"]["require_auth_for_network_control"] = True
+        with open("config.yaml", "w") as f:
             yaml.safe_dump(test_config, f)
         auth_manager_module._auth_manager = None
 
@@ -291,17 +300,20 @@ class TestAuthenticationSystem:
         except Exception as e:
             print(f"\n❌ TEST FAILED: {e}")
             import traceback
+
             traceback.print_exc()
             return False
 
         finally:
             await self.cleanup_test_environment()
 
+
 async def main():
     """Main test function"""
     test_suite = TestAuthenticationSystem()
     success = await test_suite.run_all_tests()
     return 0 if success else 1
+
 
 if __name__ == "__main__":
     try:

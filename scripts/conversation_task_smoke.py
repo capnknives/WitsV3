@@ -31,7 +31,9 @@ from scripts.smoke_harness import filter_scenarios, load_scenarios, run_scenario
 
 async def main() -> int:
     parser = argparse.ArgumentParser(description="WitsV3 conversation + task smoke test")
-    parser.add_argument("--quick", action="store_true", help="operator + routing only (no LLM turns)")
+    parser.add_argument(
+        "--quick", action="store_true", help="operator + routing only (no LLM turns)"
+    )
     parser.add_argument(
         "--isolated",
         action="store_true",
@@ -130,8 +132,10 @@ async def main() -> int:
         print(dump_report_json())
     elif smoke_metrics_enabled():
         for entry in json.loads(dump_report_json()):
-            print(f"  metrics {entry['scenario_id']}: llm={entry['llm_calls']} "
-                  f"react={entry['react_iterations']} ms={entry['wall_ms']}")
+            print(
+                f"  metrics {entry['scenario_id']}: llm={entry['llm_calls']} "
+                f"react={entry['react_iterations']} ms={entry['wall_ms']}"
+            )
 
     await system.shutdown()
     return 1 if state.fail_count else 0

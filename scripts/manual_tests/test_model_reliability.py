@@ -11,6 +11,7 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+
 async def test_model_reliability():
     """Test model reliability system functionality."""
     print("🔧 Testing Model Reliability System...")
@@ -65,7 +66,7 @@ async def test_model_reliability():
         print(f"✅ Enhanced LLM interface created: {type(llm_interface).__name__}")
 
         # Test health monitoring start
-        if hasattr(llm_interface, 'reliability_manager') and llm_interface.reliability_manager:
+        if hasattr(llm_interface, "reliability_manager") and llm_interface.reliability_manager:
             print("✅ Model reliability integration active")
 
             # Get health summary from interface
@@ -86,8 +87,8 @@ async def test_model_reliability():
 
         # Check if model gets quarantined
         health_after_failures = reliability_manager.get_health_summary()
-        if failure_test_model in health_after_failures['models']:
-            model_status = health_after_failures['models'][failure_test_model]
+        if failure_test_model in health_after_failures["models"]:
+            model_status = health_after_failures["models"][failure_test_model]
             print(f"  🏥 Model {failure_test_model} status: {model_status['status']}")
             print(f"  📊 Consecutive failures: {model_status['consecutive_failures']}")
 
@@ -122,8 +123,10 @@ async def test_model_reliability():
     except Exception as e:
         print(f"❌ Test failed: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 async def test_timeout_handling():
     """Test timeout handling for model operations."""
@@ -150,6 +153,7 @@ async def test_timeout_handling():
     except Exception as e:
         print(f"❌ Timeout test failed: {e}")
         return False
+
 
 async def test_error_logging():
     """Test comprehensive error logging."""
@@ -190,6 +194,7 @@ async def test_error_logging():
     except Exception as e:
         print(f"❌ Error logging test failed: {e}")
         return False
+
 
 async def main():
     """Run all model reliability tests."""
@@ -241,6 +246,7 @@ async def main():
     else:
         print(f"\n⚠️  {total - passed} test(s) failed. Please review the errors above.")
         return False
+
 
 if __name__ == "__main__":
     try:

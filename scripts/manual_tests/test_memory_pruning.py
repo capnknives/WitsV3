@@ -6,12 +6,13 @@ from core.config import load_config
 from core.memory_manager import MemoryManager
 from core.llm_interface import get_llm_interface
 
+
 async def test_memory_pruning():
     """Test the enhanced memory pruning functionality."""
     print("🔧 Testing Enhanced Memory Pruning...")
 
     # Load config
-    config = load_config('config.yaml')
+    config = load_config("config.yaml")
 
     # Override settings for testing
     config.memory_manager.enable_auto_pruning = True
@@ -29,12 +30,12 @@ async def test_memory_pruning():
     await memory_manager.initialize()
 
     # Check current memory size
-    if hasattr(memory_manager.backend, '_get_memory_size_mb'):
+    if hasattr(memory_manager.backend, "_get_memory_size_mb"):
         current_size = await memory_manager.backend._get_memory_size_mb()
         print(f"Current memory size: {current_size:.2f} MB")
 
     # Check if auto-pruning would trigger
-    if hasattr(memory_manager.backend, '_should_prune_by_size'):
+    if hasattr(memory_manager.backend, "_should_prune_by_size"):
         should_prune = await memory_manager.backend._should_prune_by_size()
         print(f"Should prune by size: {should_prune}")
 
@@ -50,9 +51,10 @@ async def test_memory_pruning():
     print(f"Segments removed: {segment_count_before - segment_count_after}")
 
     # Check size after pruning
-    if hasattr(memory_manager.backend, '_get_memory_size_mb'):
+    if hasattr(memory_manager.backend, "_get_memory_size_mb"):
         size_after = await memory_manager.backend._get_memory_size_mb()
         print(f"Memory size after pruning: {size_after:.2f} MB")
+
 
 if __name__ == "__main__":
     asyncio.run(test_memory_pruning())

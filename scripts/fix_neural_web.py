@@ -65,10 +65,7 @@ def fix_neural_web_json() -> None:
             conn_data["target_id"] = id_mapping[target_id]
 
         concept_ids = [c["id"] for c in fixed_concepts.values()]
-        if (
-            conn_data["source_id"] in concept_ids
-            and conn_data["target_id"] in concept_ids
-        ):
+        if conn_data["source_id"] in concept_ids and conn_data["target_id"] in concept_ids:
             new_conn_key = f"{conn_data['source_id']}->{conn_data['target_id']}"
             fixed_connections[new_conn_key] = conn_data
         else:

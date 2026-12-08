@@ -12,8 +12,9 @@ DIRECTORIES = [
     "docs/implementation",
     "docs/roadmap",
     "docs/tasks",
-    "docs/technical-notes"
+    "docs/technical-notes",
 ]
+
 
 def cleanup_backups():
     """Clean up backup files."""
@@ -39,6 +40,7 @@ def cleanup_backups():
                 print(f"Warning: Backup file {backup_file} not found.")
 
     print(f"Cleaned up {backup_count} backup files.")
+
 
 if __name__ == "__main__":
     print("Starting backup cleanup...")

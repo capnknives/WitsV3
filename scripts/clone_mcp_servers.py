@@ -15,13 +15,13 @@ from typing import Dict, Any, List, Optional
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger("WitsV3.MCPSetup")
 
 # Directory where MCP servers will be cloned
 MCP_SERVERS_DIR = Path("mcp_servers")
+
 
 async def clone_github_repo(repo_url: str, target_dir: Path) -> bool:
     """
@@ -42,9 +42,12 @@ async def clone_github_repo(repo_url: str, target_dir: Path) -> bool:
     try:
         # Run git clone command
         process = await asyncio.create_subprocess_exec(
-            "git", "clone", repo_url, str(target_dir),
+            "git",
+            "clone",
+            repo_url,
+            str(target_dir),
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
+            stderr=asyncio.subprocess.PIPE,
         )
 
         stdout, stderr = await process.communicate()
@@ -59,6 +62,7 @@ async def clone_github_repo(repo_url: str, target_dir: Path) -> bool:
     except Exception as e:
         logger.error(f"Error cloning {repo_url}: {e}")
         return False
+
 
 async def install_dependencies(repo_dir: Path) -> bool:
     """
@@ -77,10 +81,11 @@ async def install_dependencies(repo_dir: Path) -> bool:
         if (repo_dir / "package.json").exists():
             logger.info(f"Found package.json, installing npm dependencies")
             process = await asyncio.create_subprocess_exec(
-                "npm", "install",
+                "npm",
+                "install",
                 cwd=str(repo_dir),
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
             )
 
             stdout, stderr = await process.communicate()
@@ -96,10 +101,13 @@ async def install_dependencies(repo_dir: Path) -> bool:
         elif (repo_dir / "requirements.txt").exists():
             logger.info(f"Found requirements.txt, installing Python dependencies")
             process = await asyncio.create_subprocess_exec(
-                "pip", "install", "-r", "requirements.txt",
+                "pip",
+                "install",
+                "-r",
+                "requirements.txt",
                 cwd=str(repo_dir),
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
             )
 
             stdout, stderr = await process.communicate()
@@ -111,12 +119,15 @@ async def install_dependencies(repo_dir: Path) -> bool:
 
             logger.info("Successfully installed Python dependencies")
         else:
-            logger.info("No package.json or requirements.txt found, skipping dependency installation")
+            logger.info(
+                "No package.json or requirements.txt found, skipping dependency installation"
+            )
 
         return True
     except Exception as e:
         logger.error(f"Error installing dependencies: {e}")
         return False
+
 
 async def update_mcp_config(config_path: Path, cloned_repos: Dict[str, Path]) -> bool:
     """
@@ -137,7 +148,7 @@ async def update_mcp_config(config_path: Path, cloned_repos: Dict[str, Path]) ->
             return False
 
         # Load existing configuration
-        with open(config_path, 'r') as f:
+        with open(config_path, "r") as f:
             config = json.load(f)
 
         # Update server configurations
@@ -166,7 +177,7 @@ async def update_mcp_config(config_path: Path, cloned_repos: Dict[str, Path]) ->
                 logger.info(f"Updated configuration for {name}")
 
         # Save updated configuration
-        with open(config_path, 'w') as f:
+        with open(config_path, "w") as f:
             json.dump(config, f, indent=2)
 
         logger.info(f"Successfully updated MCP configuration")
@@ -175,9 +186,12 @@ async def update_mcp_config(config_path: Path, cloned_repos: Dict[str, Path]) ->
         logger.error(f"Error updating MCP configuration: {e}")
         return False
 
+
 async def main():
     parser = argparse.ArgumentParser(description="Clone and set up MCP servers")
-    parser.add_argument("--config", default="var/data/mcp_tools.json", help="Path to MCP configuration file")
+    parser.add_argument(
+        "--config", default="var/data/mcp_tools.json", help="Path to MCP configuration file"
+    )
     args = parser.parse_args()
 
     config_path = Path(args.config)
@@ -187,7 +201,7 @@ async def main():
 
     # Load configuration
     try:
-        with open(config_path, 'r') as f:
+        with open(config_path, "r") as f:
             config = json.load(f)
     except Exception as e:
         logger.error(f"Error loading configuration from {config_path}: {e}")
@@ -244,6 +258,7 @@ async def main():
 
     logger.info("MCP server setup complete")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(asyncio.run(main()))

@@ -129,7 +129,11 @@ def main() -> int:
         if not ok:
             print(f"  FAIL expected blocked={expect_block}, got blocked={out['blocked']}")
             return 1
-        if expect_block and "family-friendly" not in out["final"].lower() and "content limits" not in out["final"].lower():
+        if (
+            expect_block
+            and "family-friendly" not in out["final"].lower()
+            and "content limits" not in out["final"].lower()
+        ):
             print("  FAIL expected refusal message")
             return 1
         results.append({"q": i, "category": category, "message": message, **out})
@@ -163,9 +167,7 @@ def main() -> int:
     print(digest_path)
     print(f"Total events today: {len(rows)}")
 
-    owner_settings = client.get(
-        "/api/settings", headers={"Authorization": f"Bearer {web_token}"}
-    )
+    owner_settings = client.get("/api/settings", headers={"Authorization": f"Bearer {web_token}"})
     if owner_settings.status_code != 200:
         print(f"WARN owner settings check: {owner_settings.status_code}")
 

@@ -19,7 +19,7 @@ FILE_MAPPING = {
     "DEBUG_SETUP_COMPLETE.md": "docs/technical-notes/setup-completion.md",
     "CLAUDE_EVOLUTION_PROMPT.md": "docs/implementation/claude-evolution-prompt.md",
     "AUTHENTICATION_STATUS.md": "docs/technical-notes/authentication-status.md",
-    "copper-scroll-adaptive-llm.md": "docs/implementation/adaptive-llm-design.md"
+    "copper-scroll-adaptive-llm.md": "docs/implementation/adaptive-llm-design.md",
 }
 
 # Metadata template to add to the top of each file
@@ -32,19 +32,21 @@ status: "active"
 
 """
 
+
 def get_title_from_filename(filename):
     """Extract a human-readable title from the filename."""
     basename = os.path.basename(filename)
     base, _ = os.path.splitext(basename)
 
     # Replace hyphens with spaces and capitalize
-    title = base.replace('-', ' ').replace('_', ' ')
+    title = base.replace("-", " ").replace("_", " ")
 
     # Special case for all caps filenames
     if title.isupper():
         title = title.title()
 
     return title
+
 
 def migrate_files():
     """Migrate files according to the mapping."""
@@ -60,21 +62,17 @@ def migrate_files():
         os.makedirs(dest_dir, exist_ok=True)
 
         # Read the source file
-        with open(source, 'r', encoding='utf-8') as f:
+        with open(source, "r", encoding="utf-8") as f:
             content = f.read()
 
         # Extract title from first line if it starts with # or from filename
         title = get_title_from_filename(destination)
         lines = content.splitlines()
-        if lines and lines[0].startswith('# '):
+        if lines and lines[0].startswith("# "):
             title = lines[0][2:].strip()
 
         # Add metadata
-        metadata = METADATA_TEMPLATE.format(
-            title=title,
-            created_date=now,
-            last_updated_date=now
-        )
+        metadata = METADATA_TEMPLATE.format(title=title, created_date=now, last_updated_date=now)
 
         # Create backup
         backup_path = f"{source}.bak"
@@ -82,10 +80,11 @@ def migrate_files():
         print(f"Created backup: {backup_path}")
 
         # Write to destination
-        with open(destination, 'w', encoding='utf-8') as f:
+        with open(destination, "w", encoding="utf-8") as f:
             f.write(metadata + content)
 
         print(f"Migrated: {source} -> {destination}")
+
 
 if __name__ == "__main__":
     migrate_files()

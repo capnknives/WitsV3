@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT))
 
 from core import golden_failures  # noqa: E402
 from core.golden import GoldenCase, evaluate, load_case_files, tools_seen  # noqa: E402
+from core.text_repetition import repeat_share  # noqa: E402
 
 try:  # C1a may not be merged yet
     from core import turn_metrics
@@ -335,12 +336,18 @@ def snapshot_files(folder: Path | None) -> set[Path]:
     return {p for p in folder.rglob("*") if p.is_file()}
 
 
-def new_words(folder: Path | None, before: set[Path]) -> int | None:
-    """Words in files under ``folder`` that are not in ``before``; None without a folder."""
+def new_text(folder: Path | None, before: set[Path]) -> str | None:
+    """Text of the files under ``folder`` that are not in ``before``; None without a folder."""
     if folder is None:
         return None
-    new = snapshot_files(folder) - before
-    return sum(len(p.read_text(encoding="utf-8", errors="replace").split()) for p in new)
+    new = sorted(snapshot_files(folder) - before)
+    return "\n\n".join(p.read_text(encoding="utf-8", errors="replace") for p in new)
+
+
+def new_words(folder: Path | None, before: set[Path]) -> int | None:
+    """Words in files under ``folder`` that are not in ``before``; None without a folder."""
+    text = new_text(folder, before)
+    return None if text is None else len(text.split())
 
 
 async def run_once(
@@ -383,8 +390,10 @@ async def run_once(
             errored = any(e.type == "error" for e in events)
             await turn_metrics.finish_turn(turn, "error" if errored else "ok")
     names = [c["name"] for c in turn.tool_calls] if turn is not None else None
-    written = new_words(projects, before)
-    res = evaluate(case, events, names, written_words=written)
+    text = new_text(projects, before)
+    written = None if text is None else len(text.split())
+    repeat = None if not text else repeat_share(text)
+    res = evaluate(case, events, names, written_words=written, written_repeat=repeat)
     if capture is not None:
         capture["failures"] = res.failures
         capture["eval_tokens"] = golden_failures.eval_tokens_of(turn)
