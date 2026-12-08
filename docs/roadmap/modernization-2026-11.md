@@ -1,7 +1,7 @@
 ---
 title: "WitsV3 Modernization Roadmap"
 created: "2026-11-17"
-last_updated: "2026-11-21"
+last_updated: "2026-12-08"
 status: "active"
 ---
 
@@ -52,7 +52,7 @@ parked voice, smart home and cloud routing. This roadmap changes that:
 | Storage is JSON files | `var/sessions/*.json`, `wits_memory.json` — unsafe with concurrent agent writers |
 | Default tool calling is prompt-parsed JSON | `orchestrator.tool_calling_mode: json_react`; native mode is a pilot |
 | Research code beside the hot path | Neural web, knowledge graph, cross-domain learning, meta-reasoning (~6,000 lines) |
-| Unused dependencies | `langchain*`, `pandas`, `scikit-learn`, `typer`, `websockets`, `requests` have no imports |
+| Unused dependencies | `langchain*`, `pandas`, `scikit-learn`, `typer`, `websockets`, `requests` have no imports (`langchain*` removed December 8, 2026) |
 | Entry-point sprawl | Four `run*.py`, `setup.py` + `pyproject.toml`, three Cursor rules copies |
 
 ## Target architecture
@@ -89,10 +89,10 @@ part-time estimates.
 
 ### Phase 1 — Foundations (2–3 weeks)
 
-- [ ] 1.1 Remove unused dependencies from `requirements.txt` / `pyproject.toml`
+- [ ] 1.1 Remove unused dependencies from `requirements.txt` / `pyproject.toml` (part done December 8, 2026: `langchain`, `langchain-community` and `langchain-core` removed after a search found no import; the others in the table above are still listed)
 - [ ] 1.2 Move neural web, knowledge graph, cross-domain learning and meta-reasoning into a `research/` package outside the core
 - [ ] 1.3 One `wits` command (`wits web`, `wits cli`, `wits mcp`) replacing the `run*.py` files
-- [ ] 1.4 SQLite for sessions, memory records and the approval queue (FAISS stays for vectors; JSON becomes export only)
+- [ ] 1.4 SQLite for sessions, memory records and the approval queue (FAISS stays for vectors; JSON becomes export only). Open decision for the owner before unified-plan item 2.8: keep FAISS for vectors, or move them into the same SQLite file with `sqlite-vec`. Not decided
 - [ ] 1.5 Anthropic and OpenAI-compatible providers beside `OllamaInterface`
 - [ ] 1.6 Native tool calling as default; `json_react` kept as fallback
 - [ ] 1.7 Replace `StdioMCPClient` with the official MCP SDK client (adds HTTP transport)
@@ -166,6 +166,7 @@ tokens to the OS keyring, and extend offline mode into a "pause all agents" swit
 - [ ] Whether any personal data may go to a cloud model (assumed: local by default, cloud per task with approval)
 - [ ] Hosted Claude access vs. local network only (assumed: local network first)
 - [ ] Keep neural web in this repo or split it out (assumed: `research/` package)
+- [ ] Vectors: FAISS (as item 1.4 is written) or `sqlite-vec` in the SQLite file. To decide before unified-plan item 2.8 starts (added December 8, 2026)
 
 ## References
 

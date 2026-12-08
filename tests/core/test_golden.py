@@ -302,6 +302,20 @@ def test_cases_flag_splits_on_commas():
     assert args.out == gr.DEFAULT_OUT
 
 
+def test_front_door_flag_overrides_config_in_memory_only():
+    from types import SimpleNamespace
+
+    gr = _golden_run()
+    parser = gr.build_parser()
+    config = SimpleNamespace(conversation=SimpleNamespace(front_door="legacy"))
+    # No flag: config.yaml's value is kept.
+    assert gr.apply_front_door(config, parser.parse_args([])) == "legacy"
+    assert gr.apply_front_door(config, parser.parse_args(["--front-door", "native"])) == "native"
+    assert config.conversation.front_door == "native"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--front-door", "other"])
+
+
 def test_shutdown_system_stops_background_work_and_swallows_errors():
     import asyncio
     from types import SimpleNamespace

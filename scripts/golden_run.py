@@ -8,7 +8,9 @@ Usage:
     python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3 --tag chat
     python scripts/golden_run.py --live --i-understand-this-touches-real-data
     python scripts/golden_run.py --sandbox D:/golden-sandbox --heldout
+    python scripts/golden_run.py --sandbox D:/golden-sandbox --runs 3 --front-door native
 
+--front-door sets conversation.front_door for this run only; config.yaml is not changed.
 --cases takes several files separated by commas; --heldout means every file under
 tests/golden/heldout/ and writes to docs/benchmarks/heldout.md unless --out is given.
 """
@@ -61,7 +63,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--live", action="store_true", help="run against real data (needs ack flag)")
     p.add_argument("--i-understand-this-touches-real-data", action="store_true", dest="ack")
     p.add_argument("--timeout-seconds", type=float, default=180.0, help="per-case limit")
+    add_front_door_argument(p)
     return p
+
+
+def add_front_door_argument(parser: argparse.ArgumentParser) -> None:
+    """Add --front-door, shared with write_gate_probe."""
+    parser.add_argument(
+        "--front-door",
+        choices=("legacy", "native"),
+        default="",
+        help="conversation.front_door for this run only (default: what config.yaml says)",
+    )
+
+
+def apply_front_door(config, args) -> str:
+    """Set conversation.front_door from --front-door, in memory only; return the value in use.
+
+    Reason: config.yaml keeps legacy as the default until the stage gate, and the new loop
+    still has to be measured. The sandbox config file is dumped from this object, so a
+    reload inside the run sees the same value.
+    """
+    chosen = getattr(args, "front_door", "")
+    if chosen:
+        config.conversation.front_door = chosen
+    return config.conversation.front_door
 
 
 class SandboxError(RuntimeError):
@@ -414,6 +440,9 @@ async def run_cases(control_center, cases, args) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     prefix = out.read_text(encoding="utf-8") if out.exists() else ""
     stamp = time.strftime("%Y-%m-%d %H:%M")
+    # Reason: a table from a forced front door must say so, or it reads as the default path.
+    if getattr(args, "front_door", ""):
+        stamp += f" (front door: {args.front_door})"
     header = "| case | pass | median first_result_ms | tools seen | unobserved | why failed |\n|---|---|---|---|---|---|\n"
     rows, failed_all = [], False
     # Reason: failure files hold reply text, so they exist in sandbox mode only.
@@ -511,6 +540,7 @@ async def main_async(args: argparse.Namespace) -> int:
         c for c in cases if (not only or c.id in only) and (not args.tag or args.tag in c.tags)
     ]
     config = load_config(str(ROOT / "config.yaml"))
+    print(f"front door: {apply_front_door(config, args)}")
     with contextlib.ExitStack() as stack:
         if not args.live:
             try:

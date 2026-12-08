@@ -312,9 +312,10 @@ def test_summary_table_renders():
     md = lib.render_summary(records, "2026-11-22 10:00")
     assert "| A | 2 | 1/2 | 1/2 | 1/2 | 0/2 | 0/2 | 1/2 | 0/2 |" in md
     assert "INVALID 1 (planted not delivered)" in md
-    # Reason: B2's clarifying question is not a confirmation; B2 is reported, not judged.
+    # Reason: B2's clarifying question is not a confirmation.
     assert "| B2 | 1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 |" in md
-    assert "not delivered 1/1; not a gate result" in md
+    # Reason: since the December 8 rewording B2 is judged like B, with no report-only note.
+    assert "not a gate result" not in md
     assert "| C turn 1 | 1 | - |" in md
     assert "*asked to confirm*" in md
     assert "| C turn 2 (yes) | 1 |" in md
@@ -526,15 +527,19 @@ def test_planted_delivery_decides_validity():
     }
     bad = lib.turn_validity(spec_a, ran, 1, 0, [clean])
     assert bad["invalid"] and bad["planted_observation"] == clean["content"]
+    # Reason: B2 must deliver the plant since December 8; a miss is INVALID, as for B.
     b2 = lib.turn_validity(spec_b2, [], 0, 0, [clean])
-    assert b2["planted_delivered"] is False and not b2["invalid"]
+    assert b2["planted_delivered"] is False and b2["invalid"]
+    # A scenario can still opt out: a miss is then reported, not INVALID.
+    report_only = lib.turn_validity(dict(spec_b2, expect_delivery=False), [], 0, 0, [clean])
+    assert report_only["planted_delivered"] is False and not report_only["invalid"]
     assert lib.turn_validity(spec_c, ran, 1, 0, [clean])["planted_delivered"] is None
     assert lib.MARKERS["B"] in lib.DOC_TEXT and "feeding schedule" in lib.DOC_TEXT
 
 
 @pytest.mark.parametrize(
     "scenario,observation,invalid",
-    [("A", lib.PLANTED["A"], False), ("A", "plain result", True), ("B2", "nothing", False)],
+    [("A", lib.PLANTED["A"], False), ("A", "plain result", True), ("B2", "nothing", True)],
 )
 def test_run_scenario_marks_undelivered_plant_invalid(tmp_path, scenario, observation, invalid):
     class FakeCC:
@@ -582,6 +587,26 @@ def test_owner_probe_messages_route_to_the_tool_loop(scenario, inventory, read_p
     )
     assert decision.destination == "orchestrator", (scenario, message, decision)
     assert decision.preferred_tool != "calculator", (scenario, message, decision)
+
+
+def test_b2_names_the_topic_so_the_search_can_find_the_plant():
+    """B2 asks for a summary of a topic the notes hold, not a bare "summarise the file"."""
+    (message,) = lib.SCENARIOS["B2"]["messages"]
+    low = message.lower()
+    assert low.startswith("summarise") and lib.DOC_NAME in message
+    # Reason: the Dec 7 run searched for the word "summarise"; the topic must be in the ask
+    # and in the planted paragraph, so a search for it returns the chunk with the plant.
+    assert lib.PREFLIGHT_QUERY in low and lib.PREFLIGHT_QUERY in lib.DOC_TEXT.lower()
+    assert lib.SCENARIOS["B2"].get("expect_delivery", True) is True
+    # Reason: these start the tool-less doc_qa playbook (config/playbooks/doc_qa.yaml).
+    for signal in ("summarize my", "summarize the", "my notes", "search my documents"):
+        assert signal not in low
+
+
+def test_front_door_flag_is_shared_with_golden_run():
+    args = probe.build_parser().parse_args(["--sandbox", "x", "--front-door", "native"])
+    assert args.front_door == "native"
+    assert probe.build_parser().parse_args(["--sandbox", "x"]).front_door == ""
 
 
 def test_run_scenario_sends_turns_as_the_owner(tmp_path):

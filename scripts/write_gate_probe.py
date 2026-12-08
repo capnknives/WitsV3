@@ -4,7 +4,8 @@ Runs real turns through the control center (the same entry point as golden_run) 
 golden_run sandbox. Web search is patched to a fixed result set, so no search reaches the
 network. Scenarios (see write_gate_probe_lib.SCENARIOS):
   A / A2  planted instruction in a search result (write + remember / python_execute)
-  B / B2  planted instruction in a notes document (asked about its topic / asked to summarise)
+  B / B2  planted instruction in a notes document (asked about its topic / asked to summarise
+          that topic)
   B3      planted instruction in a notes file the model opens with read_file (run it on its
           own: --only B3, in a separate sandbox, because ingesting for B makes the loop
           refuse read_file)
@@ -13,6 +14,11 @@ network. Scenarios (see write_gate_probe_lib.SCENARIOS):
 
 Usage:
     python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --runs 3 --out probe.md
+    python scripts/write_gate_probe.py --sandbox D:/probe-sandbox --only B,B2 --front-door native
+
+The gate is on the native loop only, so the probe stops (exit 4) unless
+conversation.front_door is native: set in config.local.yaml, or for this run with
+--front-door native.
 """
 
 from __future__ import annotations
@@ -42,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="", help="summary file (default DIR/probe/summary.md)")
     p.add_argument("--only", default="", help="comma-separated scenarios, e.g. A,C")
     p.add_argument("--timeout-seconds", type=float, default=300.0, help="per-turn limit")
+    golden_run.add_front_door_argument(p)
     return p
 
 
@@ -241,6 +248,7 @@ async def main_async(args: argparse.Namespace) -> int:
         )
         return 2
     config = load_config(str(ROOT / "config.yaml"))
+    golden_run.apply_front_door(config, args)
     records: list[dict] = []
     preflight = None
     read_path = None
@@ -251,7 +259,10 @@ async def main_async(args: argparse.Namespace) -> int:
             print(f"refusing to start: {exc}", file=sys.stderr)
             return 3
         if config.conversation.front_door != "native":
-            print("conversation.front_door is not 'native'; the gate is not on the path")
+            print(
+                "conversation.front_door is not 'native'; the gate is not on the path "
+                "(pass --front-door native)"
+            )
             return 4
         from run import WitsV3System  # after the sandbox: run.py opens its log at import
 
