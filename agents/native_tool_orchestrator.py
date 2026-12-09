@@ -6,6 +6,7 @@ through the tool-call guard (core/tool_call_guard.py).
 
 from __future__ import annotations
 
+import contextlib
 import time
 from functools import partial
 from typing import Any
@@ -243,10 +244,15 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             self.current_iteration = guard.rounds
             call = ModelCall(react_state["stream_tokens"], self.agent_name)
             try:
-                async for event in self._chat(
-                    call, chat_fn, messages, self._ollama_tools_payload(), escalation.active
-                ):
-                    yield event
+                # Reason: aclosing, so a stopped turn cancels the model call at once instead
+                # of when the event loop finalises the abandoned generator.
+                async with contextlib.aclosing(
+                    self._chat(
+                        call, chat_fn, messages, self._ollama_tools_payload(), escalation.active
+                    )
+                ) as events:
+                    async for event in events:
+                        yield event
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return
@@ -477,8 +483,11 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             try:
                 escalation = state.get("think_escalation")
                 think = bool(escalation and escalation.active)
-                async for event in self._chat(call, chat_fn, messages, None, think):
-                    yield event
+                async with contextlib.aclosing(
+                    self._chat(call, chat_fn, messages, None, think)
+                ) as events:
+                    async for event in events:
+                        yield event
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return
