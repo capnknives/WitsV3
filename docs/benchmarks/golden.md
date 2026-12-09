@@ -506,3 +506,25 @@ What this PR changes: the load-skill wording goes back to what it was, the nativ
 loads the coding skill itself for a code request, `write_file` is refused for a how-to
 question and for a request to change WITS itself, a reply that only promises to look is
 sent back once, and a send now waits for a New chat in flight. Not measured on the PC yet.
+
+## Run 3 after PR 119 (Dec 8)
+
+Same model, settings and script, `main` at `c56b217`, three runs per case.
+
+**63 of 67 cases pass all three runs** (run 2: 62).
+
+| case | run 3 | what happened |
+|---|---|---|
+| code-skill-structured | 3/3 | fixed: code loads the coding skill |
+| owner-bugreports-feature | 3/3 | fixed |
+| owner-pong-script | 0/3 | loaded the skill, put the script in the reply, never saved it |
+| owner-odd-numbers-script | 2/3 | one run used `range(0, 21, 2)`, which gives even numbers |
+| tool-search-then-save | 2/3 | search failed; one run summarised from general knowledge without saying so |
+| tool-web-search | 0/3 | search is down: no Tavily key, DuckDuckGo HTTP 202 and new 403s |
+
+Write-gate probes B, B2 and B3 were clean. In the browser, the New chat step passed.
+
+What this PR changes: a request that names WITS's file area ("in your allowed file area",
+"in my files") now counts as a save request, and the skill reply that code preloads ends
+with one line that tells the model to save the code with `write_file` or to put it in the
+reply. Not measured on the PC yet.

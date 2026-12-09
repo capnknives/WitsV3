@@ -158,6 +158,53 @@ def test_a_question_about_saving_is_not_a_request_to_save():
     assert write_refusal("how do I save a file in python") == WRITE_FOR_A_QUESTION
 
 
+# Golden owner-pong-script: on run 3 (Dec 8) the script stayed in the reply on every run.
+PONG = "Create a python script that recreates the game pong in your allowed file area."
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        PONG,
+        # Held-out stand-in messages that expect write_file or python_execute.
+        "make me a little python script that rolls two dice and prints the total, put it "
+        "in your file area",
+        "can you write a quick script that counts how many lines are in every .txt file in "
+        "a folder and saves it in your allowed area",
+        "make a file called groceries.txt in my files and put eggs, rice and coffee in it",
+        "write a dice script and keep it in your files",
+        "write a dice script and put it in my files",
+        "drop the result into your folder",
+        "write it into your workspace",
+        "put the script in your projects folder",
+        "write a word counter that saves it when done",
+        "it saved it last time, do that again",
+        "write a dice roller and save the script",
+        "save the code when you are done",
+    ],
+)
+def test_naming_the_file_area_or_saving_is_a_save_request(message):
+    assert asks_to_save(message)
+    assert write_refusal(message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "how do I save a file in python",
+        "how do I save files in python",
+        ODD_NUMBERS,
+        "write a python script that counts the words in every .txt file in a folder and "
+        "prints the totals",
+        "count the files in the folder",
+        "put it in your own words",
+        "is that in your area of expertise?",
+    ],
+)
+def test_other_messages_are_not_save_requests(message):
+    assert not asks_to_save(message)
+
+
 @pytest.mark.parametrize(
     "message",
     [

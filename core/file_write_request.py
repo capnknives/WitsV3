@@ -17,8 +17,9 @@ Two narrower rules read the newest message alone (Dec 8 rerun: on golden
 only call on every run, and both messages pass the loose test above):
 
 - A how-to question ("what is the proper way to ...", "how do I ...") is answered in the
-  reply, unless the same message also tells WITS to save: "save it", "to a file", or a
-  file name. "how do I save a file in python" is still only a question.
+  reply, unless the same message also tells WITS to save: "save it", "to a file", a file
+  name, or a place in WITS's file area ("in your allowed file area", "in my files").
+  "how do I save a file in python" is still only a question.
 - A request to change how WITS itself behaves ("code it in that when I say ...") cannot
   be met by write_file, which only writes in the projects folder.
 
@@ -77,10 +78,23 @@ _HOW_TO_RE = re.compile(
     re.IGNORECASE,
 )
 # The newest message itself tells WITS to save: an imperative, a file, or a file name.
+_SAVE_VERB = r"(?:sav(?:e|es|ed|ing)|stor(?:e|es|ed|ing)|export(?:s|ed|ing)?)"
+# Reason: run 3 on Dec 8. "Create a python script ... in your allowed file area" names
+# WITS's own file area and no file, so it did not count and the script stayed in the reply.
+# Only "your" and "my" count: "in a folder" or "in the folder" is what a script reads.
+_FILE_AREA = (
+    r"(?:in|into|to|inside)\s+(?:your|my)\s+(?:own\s+)?(?:"
+    r"(?:allowed\s+)?(?:(?:files?|projects?|work)\s+)?"
+    r"(?:files|folders?|director(?:y|ies)|workspace)"
+    # A bare "area" is not a place for files ("in your area of expertise").
+    r"|(?:allowed\s+(?:\w+\s+)?|(?:files?|projects?|work)\s+)areas?)"
+)
 _SAVE_REQUEST_RE = re.compile(
-    r"\b(?:save|store|export)\s+(?:it|that|this|these|those|them)\b"
+    rf"\b{_SAVE_VERB}\s+(?:it|that|this|these|those|them)\b"
+    rf"|\b{_SAVE_VERB}\s+(?:the|my|your)\s+(?:script|code|program|game)\b"
     r"|\b(?:and|then|also|please)\s+(?:save|store|export)\b"
     r"|\b(?:to|as|in|into)\s+(?:a|the|my)\s+(?:\w+\s+)?file\b"
+    rf"|\b{_FILE_AREA}\b"
     rf"|{_FILE_NAME}",
     re.IGNORECASE,
 )
@@ -132,9 +146,11 @@ def is_how_to_question(message: str) -> bool:
 
 
 def asks_to_save(message: str) -> bool:
-    """True when ``message`` itself tells WITS to save: "save it", "to a file", a file name.
+    """True when ``message`` itself tells WITS to save.
 
-    A bare "save" does not count, so "how do I save a file in python" is not a request.
+    That is "save it" or "saves the script", "to a file", a file name, or a place in
+    WITS's file area such as "in your allowed file area" or "in my files". A bare "save"
+    does not count, so "how do I save a file in python" is not a request.
     """
     return bool(_SAVE_REQUEST_RE.search(message or ""))
 

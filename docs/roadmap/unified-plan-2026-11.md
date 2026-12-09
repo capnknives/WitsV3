@@ -464,6 +464,12 @@ reply that only promises to look back once (heldout-22), and fixes a New chat ra
 web UI. Tables in `docs/benchmarks/golden.md` and `heldout.md`. Still to do: rerun on the
 PC to confirm, and the items listed above.
 
+**Run 3 after PR 119 (December 8, `main` at `c56b217`):** golden 63 of 67 and held-out 49
+of 53, with `owner-pong-script` now 0/3 because the model loaded the coding skill and left
+the script in the reply instead of saving it. The next PR has code decide that step too:
+a request that names WITS's file area counts as a save request, and the preloaded skill
+reply ends with one line telling the model to save the code or put it in the reply.
+
 ### Stage 3 — Harness in, completed (1 week)
 
 The rest of Phase 2: memory and document tools, resources and prompts,
