@@ -470,6 +470,15 @@ the script in the reply instead of saving it. The next PR has code decide that s
 a request that names WITS's file area counts as a save request, and the preloaded skill
 reply ends with one line telling the model to save the code or put it in the reply.
 
+**Hardening after PR 118 to 120 (December 9):** four fixes from Gemini's Dec 9 diff audit,
+each checked against the code on `3cadd8f` first. A dotted code name (`Node.js`,
+`json.loads`, `asyncio.run`) no longer counts as a save request; the preloaded skill reply
+never says save on a turn whose write is refused; the preload no longer switches off the
+"announced but not done" check; a relative read falls back to the projects folder, and New
+chat keeps the old session when the server fails. Not taken: the audit's wording and
+`web_search` tweaks (wording does not move the 8B model) and its heldout-24 fix, since
+heldout-24 already passes in run 4.
+
 ### Stage 3 — Harness in, completed (1 week)
 
 The rest of Phase 2: memory and document tools, resources and prompts,

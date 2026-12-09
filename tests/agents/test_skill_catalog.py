@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 
 from agents.native_tool_orchestrator import NativeToolOrchestrator
+from core.announced_action import ANNOUNCED_NOT_DONE
 from core.config import ToolTierSettings, WitsV3Config
+from core.file_write_request import WRITE_CANNOT_CHANGE_WITS, asks_to_save, write_refusal
 from core.llm_interface import LLMResponse
 from core.skills import CATALOG_HEADING, default_library
 
@@ -158,6 +160,46 @@ async def test_decision_line_is_not_added_to_a_load_skill_call_the_model_makes()
     assert len(replies) == 2
     assert replies[0].endswith(NativeToolOrchestrator.CODE_IN_THE_REPLY)
     assert "This request" not in replies[1]
+
+
+@pytest.mark.asyncio
+async def test_preload_never_says_save_when_the_write_is_refused():
+    # Gemini Dec 9 audit: the message names bug.txt, but it asks for a change to WITS, so
+    # write_file is refused this turn and the preload must not tell the model to save.
+    message = "write a python script that logs to bug.txt whenever I say bug"
+    assert asks_to_save(message) and write_refusal(message) == WRITE_CANNOT_CHANGE_WITS
+    llm = await _turn(_Registry(), [LLMResponse(content="def main(): ...")], message)
+    reply = llm.calls[0]["messages"][-1]
+    assert reply.role == "tool" and "Structure it." in reply.content
+    assert reply.content.endswith("\n\n" + NativeToolOrchestrator.CODE_IN_THE_REPLY)
+
+
+@pytest.mark.asyncio
+async def test_preload_leaves_tool_ok_as_it_was():
+    # Gemini Dec 9 audit: the preload's load_skill set tool_ok, which switched off the
+    # "announced but not done" check for the rest of the turn.
+    registry, seen = _Registry(), []
+    orch = NativeToolOrchestrator("native", WitsV3Config(), _LLM([]), None, registry)
+    preload = orch._preload_coding_skill
+
+    async def watched(user_input, state, messages):
+        seen.append(("before", state.get("tool_ok", "absent")))
+        async for event in preload(user_input, state, messages):
+            yield event
+        seen.append(("after", state.get("tool_ok", "absent"), "round_ok" in state))
+
+    orch._preload_coding_skill = watched
+    [e async for e in orch.run("write a script that counts words", user_role="owner")]
+    assert registry.executed == [_PRELOAD]
+    assert seen == [("before", False), ("after", False, False)]
+
+
+@pytest.mark.asyncio
+async def test_a_promise_to_look_is_sent_back_on_a_preloaded_turn():
+    promise = LLMResponse(content="Let me check my code now.")
+    llm = await _turn(_Registry(), [promise, LLMResponse(content="def main(): ...")])
+    assert len(llm.calls) == 2
+    assert ANNOUNCED_NOT_DONE in llm.calls[1]["messages"][-1].content
 
 
 @pytest.mark.asyncio
