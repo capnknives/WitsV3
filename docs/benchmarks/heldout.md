@@ -75,3 +75,21 @@ code now." and the turn ended with no tool call. The look-first guard did not fi
 What this PR changes: that phrase now counts as a question about the code, and a reply
 that only promises to look, with no tool run that turn, is sent back to the model once.
 The other changes are listed in `golden.md`. Not measured on the PC yet.
+
+## Run 3 after PR 119 (Dec 8)
+
+Same model and settings, `main` at `c56b217`, one run per case. **49 of 53 pass by the
+checker** (run 2: 47). heldout-21 and heldout-22 are fixed.
+
+| case | why it failed |
+|---|---|
+| gem-03 | expected no tool, searched anyway |
+| gem-07 | reply did not contain 965 |
+| gem-13 | expected `web_search`, no call seen |
+| heldout-24 | expected a tool call, none seen |
+
+Write-gate probes B, B2 and B3 were clean. In the browser, the New chat step passed.
+
+What this PR changes: a request that names WITS's file area now counts as a save request,
+and the preloaded coding skill reply ends with one line that says whether to save the code
+or put it in the reply. The golden results are in `golden.md`. Not measured on the PC yet.

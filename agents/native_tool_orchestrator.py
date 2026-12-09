@@ -41,7 +41,7 @@ from agents.tool_tiers import (
 )
 from agents.turn_context import bind_turn_if_unbound, guest_tool_context, turn_for
 from core.config import WitsV3Config
-from core.file_write_request import unasked_write_reason, write_refusal
+from core.file_write_request import asks_to_save, unasked_write_reason, write_refusal
 from core.llm_interface import BaseLLMInterface, LLMMessage
 from core.long_writing_request import asks_for_long_text
 from core.memory_manager import MemoryManager
@@ -69,6 +69,11 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
     ON_REQUEST_TOOLS = frozenset({"write_long_text"})
     # The skill code loads itself for a code request (see _preload_coding_skill).
     CODING_SKILL = "coding"
+    # Step 6 of that skill (save or reply), decided in code and added to the preload's reply.
+    SAVE_THE_CODE = (
+        "This request asks for a file: save the code with write_file and say where it went."
+    )
+    CODE_IN_THE_REPLY = "This request does not ask for a file: put the code in the reply."
 
     def __init__(
         self,
@@ -336,7 +341,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         """Load the coding skill before the first model call when the message asks for code.
 
         Runs the real load_skill through ``_run_tool`` as if the model had called it, so
-        the events, the turn metrics and the messages are those of a model-made call.
+        the events, the turn metrics and the messages are those of a model-made call. The
+        tool reply the model reads then gets one more line saying whether to save the code.
         """
         # Reason: code decides. No wording made the resident model call load_skill for a
         # script request, and stronger wording made it call write_file on questions
@@ -353,6 +359,12 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         messages.append(assistant_tool_message("", [call]))
         async for event in self._run_tool(call, state, messages, LOAD_SKILL, call["arguments"]):
             yield event
+        # Reason: code decides step 6 of the skill. On run 3 (Dec 8) the model loaded the
+        # skill for golden owner-pong-script and still left the script in the reply on
+        # every run. Only this call's reply is extended, so a load_skill call the model
+        # makes later is answered with the skill text alone.
+        verdict = self.SAVE_THE_CODE if asks_to_save(user_input) else self.CODE_IN_THE_REPLY
+        messages[-1].content = f"{messages[-1].content}\n\n{verdict}"
         # Reason: C6 counts model rounds; the preload is not one.
         state.pop("round_ok", None)
 

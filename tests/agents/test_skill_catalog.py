@@ -124,6 +124,44 @@ async def test_code_request_loads_the_coding_skill_before_the_first_model_call()
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("message", "last_line"),
+    [
+        # Golden owner-pong-script: names WITS's file area, so code says to save.
+        (
+            "Create a python script that recreates the game pong in your allowed file area.",
+            NativeToolOrchestrator.SAVE_THE_CODE,
+        ),
+        (
+            "write a python script that counts the words in every .txt file in a folder "
+            "and prints the totals",
+            NativeToolOrchestrator.CODE_IN_THE_REPLY,
+        ),
+    ],
+)
+async def test_preload_reply_ends_with_the_save_or_reply_decision(message, last_line):
+    registry, events = _Registry(), []
+    llm = await _turn(registry, [LLMResponse(content="def main(): ...")], message, events)
+    assert registry.executed == [_PRELOAD]
+    reply = llm.calls[0]["messages"][-1]
+    assert reply.role == "tool" and "Structure it." in reply.content
+    assert reply.content.endswith("\n\n" + last_line)
+    # The owner-facing observation is the skill text alone.
+    seen = [e.content for e in events if e.type == "observation"]
+    assert seen and not any("This request" in text for text in seen)
+
+
+@pytest.mark.asyncio
+async def test_decision_line_is_not_added_to_a_load_skill_call_the_model_makes():
+    again = LLMResponse(content="", tool_calls=[{"name": "load_skill", "arguments": _PRELOAD[1]}])
+    llm = await _turn(_Registry(), [again, LLMResponse(content="def main(): ...")])
+    replies = [m.content for m in llm.calls[-1]["messages"] if m.role == "tool"]
+    assert len(replies) == 2
+    assert replies[0].endswith(NativeToolOrchestrator.CODE_IN_THE_REPLY)
+    assert "This request" not in replies[1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "message",
     [
         "hello",
