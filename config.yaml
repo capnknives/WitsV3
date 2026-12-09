@@ -53,6 +53,7 @@ conversation:
   think_escalation:  # thinking on for the rest of a turn; a message starting with /think turns it on at once
     enabled: true
     after_failed_rounds: 2  # tool rounds where no call succeeded
+  # stream_tokens: true  # owner turns show the reply as it is written; guests never see tokens
 workspace:
   enabled: false  # needs WITSV3_WEB_TOKEN in .env; the ntfy topic is WITSV3_NTFY_TOPIC in .env
   db_path: var/data/workspace.db

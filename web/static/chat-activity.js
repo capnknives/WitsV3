@@ -99,6 +99,11 @@
       addObservation(text, source) {
         append(observationCard(text, source));
       },
+      /** A plain line for something that ran no tool, e.g. a refused call (trace events). */
+      addNote(text) {
+        state.otherSteps += 1;
+        append(makeNode("div", "tool-chip tool-note", String(text || "").slice(0, CHIP_MAX_CHARS)));
+      },
     };
   }
 

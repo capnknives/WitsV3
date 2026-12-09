@@ -219,8 +219,12 @@ the gate.
   C7a, the stop button and the one activity line, was built December 8 ahead of
   the UI packages (`web/static/chat-activity.js`, a stopped turn is saved as
   "Stopped before finishing."), tried in a browser December 8; the activity line of an
-  earlier turn is rebuilt after a reload since the fix that day. Token streaming and
-  approval cards still wait for U3 and U5.
+  earlier turn is rebuilt after a reload since the fix that day.
+  Token streaming was built December 9, 2026, not yet run on `qwen3:8b`: an owner turn in
+  the native loop shows the reply as it is written (`conversation.stream_tokens`,
+  `agents/native_token_stream.py`, `web/static/chat-stream.js`); guests never get tokens.
+  The events are listed in `docs/architecture/chat-stream.md`. Approval cards still wait
+  for U5.
 - [ ] C8 PC test: cache save and restore on `llama-server` across a model swap.
   Parked December 8, 2026 (not dropped); decision open with the owner.
 

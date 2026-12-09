@@ -12,6 +12,7 @@ from typing import Any
 from core.llm_interface import LLMMessage
 from core.prompt_prefix import order_tools
 from core.schemas import StreamData
+from core.skills import LOAD_SKILL
 from core.tool_call_guard import SchemaError, normalise_schema
 from core.tool_context import strip_context_params
 
@@ -215,6 +216,20 @@ def tool_reply(call: dict[str, Any], text: str) -> LLMMessage:
     """The role "tool" reply to one call of the preceding assistant message."""
     name = call.get("name")
     return LLMMessage(role="tool", content=text, name=name if isinstance(name, str) else None)
+
+
+def skill_catalog_for(always_tier: Any, library: Any) -> str:
+    """The skill catalog for the system message, or "" when load_skill is not sent.
+
+    ``library`` is the function that returns the skill library (core.skills.default_library).
+
+    Reason: the catalog tells the model to call load_skill, so it is shown only when
+    that tool is in the always tier; it is the same text every turn, so the prompt
+    prefix stays byte-identical.
+    """
+    if LOAD_SKILL not in always_tier:
+        return ""
+    return library().catalog()
 
 
 def tool_call_event(source: str, tool_name: str, ok: bool) -> StreamData:

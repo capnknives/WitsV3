@@ -181,6 +181,12 @@ to read, the owner merges. Order matters only where shown.
 
 U3, U4, U5 and U6 touch different files and can run side by side after U2.
 
+**U3, December 9, 2026.** The server side of the trace contract and token streaming are done
+ahead of U2: stream metadata (`progress_phase`) now reaches the page, a refused call in the
+native loop sends a `trace` event, and owner turns stream tokens. The contract is
+`docs/architecture/chat-stream.md`. Not yet run on `qwen3:8b`. The chat anatomy (the redesign
+that draws the trace) still waits on U1 and U2.
+
 **Where this sits in the unified plan.** After the Stage 1 gate. It can run beside Stage 2
 (foundations), because Stage 2 is storage and model plumbing and this is `web/static/`. The one
 overlap is the chat stream on the server: U3 adds route and guard outcomes to it, so its brief

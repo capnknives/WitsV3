@@ -556,6 +556,12 @@ class WitsV3System:
                     continue
                 if stream_data.type in ("action", "tool_call") and not self.config.cli.show_tool_calls:
                     continue
+                # Reason: C7. Draft text is for a live page; the result event carries the reply,
+                # so the CLI (which prints and saves every event it keeps) skips it.
+                if stream_data.type in ("token", "draft_clear"):
+                    continue
+                if stream_data.type == "trace" and not self.config.cli.show_tool_calls:
+                    continue
                 response_parts.append(self._format_stream_data(stream_data))
 
             final_response = "\n".join(response_parts)

@@ -6,7 +6,9 @@ through the tool-call guard (core/tool_call_guard.py).
 
 from __future__ import annotations
 
+import contextlib
 import time
+from functools import partial
 from typing import Any
 
 from agents.base_orchestrator_agent import BaseOrchestratorAgent
@@ -25,10 +27,12 @@ from agents.native_loop_support import (
     native_system_prompt,
     recalled_facts,
     resident_model,
+    skill_catalog_for,
     store_sent_context,
     tool_call_event,
     tool_reply,
 )
+from agents.native_token_stream import ModelCall, may_stream, rejected_event, stream_chat
 from agents.routing_classifier import is_code_authoring_request
 from agents.tool_tiers import (
     FIND_TOOLS,
@@ -100,17 +104,6 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             specs = specs.without(self.ON_REQUEST_TOOLS)
         self._specs: TierSpecs = specs
         self.available_tools, self._tool_schemas = self._specs.payload, self._specs.schemas
-
-    def _skill_catalog(self) -> str:
-        """The skill catalog for the system message, or "" when load_skill is not sent.
-
-        Reason: the catalog tells the model to call load_skill, so it is shown only when
-        that tool is in the always tier; it is the same text every turn, so the prompt
-        prefix stays byte-identical.
-        """
-        if LOAD_SKILL not in self._specs.tiers.always:
-            return ""
-        return default_library().catalog()
 
     def _ollama_tools_payload(self) -> list[dict[str, Any]]:
         return self.available_tools
@@ -214,6 +207,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             )
             return
 
+        # Reason: C7. Decided once per turn; only an exact owner turn sees tokens.
+        react_state["stream_tokens"] = may_stream(self.config, react_state, chat_fn)
         react_state["context"] = await self._memory_context(goal)
         hist_turns = self.config.orchestrator.history_turns
         # Reason: with nothing ingested the documents line is left out entirely.
@@ -223,7 +218,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         store_sent_context(current_message, context_block(turn_context))
         # Reason: the tool list is fixed for the turn, so its size is estimated once.
         system_prompt = native_system_prompt(self._session_model)
-        skill_catalog = self._skill_catalog()
+        skill_catalog = skill_catalog_for(self._specs.tiers.always, default_library)
         base_tokens = (
             estimate_tokens(self._ollama_tools_payload())
             + estimate_tokens(system_prompt)
@@ -247,16 +242,26 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         while guard.rounds <= guard.max_steps:
             guard.note_round()
             self.current_iteration = guard.rounds
+            call = ModelCall(react_state["stream_tokens"], self.agent_name)
             try:
-                response = await self._chat(
-                    chat_fn, messages, self._ollama_tools_payload(), escalation.active
-                )
+                # Reason: aclosing, so a stopped turn cancels the model call at once instead
+                # of when the event loop finalises the abandoned generator.
+                async with contextlib.aclosing(
+                    self._chat(
+                        call, chat_fn, messages, self._ollama_tools_payload(), escalation.active
+                    )
+                ) as events:
+                    async for event in events:
+                        yield event
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return
+            response = call.response
             calls = response.tool_calls or []
             stop_message, stop_answers = None, False
             if calls:
+                for event in call.dropped():  # C7: text beside tool calls is not the answer
+                    yield event
                 # Reason: the model must see what it asked for before each reply, refused
                 # calls included, so it can tell which reply answers which call.
                 messages.append(assistant_tool_message(response.content or "", calls))
@@ -266,6 +271,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                     route = route_call(tc.get("name"), tc.get("arguments"), self._specs.tiers)
                     if route.reject:
                         messages.append(tool_reply(tc, route.reject))
+                        yield rejected_event(self.agent_name, route.name, route.reject)
                         continue
                     if self._specs.tiers.approval_name(route.name):
                         verdict = approvals.check(route.name)
@@ -281,6 +287,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                         break
                     if verdict.action == "reject":
                         messages.append(tool_reply(tc, verdict.message))
+                        yield rejected_event(self.agent_name, route.name, verdict.message)
                         continue
                     if route.name == FIND_TOOLS:
                         yield self._find_tools(tc, route.arguments, react_state, messages)
@@ -306,11 +313,14 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                 if verdict is not None:
                     # Reason: a call written as text is never shown to the owner; it has no
                     # structured call to answer, so the verdict goes back as a user message.
+                    for event in call.dropped():
+                        yield event
                     messages.append(LLMMessage(role="assistant", content=text))
                     if verdict.action == "stop":
                         stop_message = verdict.message
                     else:
                         messages.append(LLMMessage(role="user", content=verdict.message))
+                        yield rejected_event(self.agent_name, None, verdict.message)
                 else:
                     final_answer = text.strip() or "Done."
                     final_answer, done = self._resolve_final_answer(final_answer, react_state)
@@ -318,6 +328,8 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
                         yield self.stream_result(final_answer)
                         react_state["completed"] = True
                         return
+                    for event in call.dropped():  # sent back for another round
+                        yield event
                     messages.append(LLMMessage(role="assistant", content=text))
                     messages.append(
                         LLMMessage(role="user", content=react_state["observations"][-1])
@@ -381,22 +393,20 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         # Reason: C6 counts model rounds; the preload is not one.
         state.pop("round_ok", None)
 
-    async def _chat(
-        self, chat_fn: Any, messages: list[LLMMessage], tools: Any, think: bool = False
-    ) -> Any:
-        """One model call with this turn's model and temperature.
+    def _chat(
+        self, call: ModelCall, chat_fn: Any, messages: list[LLMMessage], tools: Any, think=False
+    ):
+        """One model call with this turn's model and temperature; the reply is ``call.response``.
+
+        Returns an async generator of the call's ``token`` / ``draft_clear`` events (C7);
+        it yields nothing when the turn does not stream.
 
         Reason: ``think`` is sent only when escalated, so the configured default
         (ollama_settings.think) applies otherwise and callers without the argument work.
         """
         extra = {"think": True} if think else {}
-        return await chat_fn(
-            messages=messages,
-            tools=tools,
-            model=self._session_model,
-            temperature=self.REASONING_TEMPERATURE,
-            **extra,
-        )
+        run = partial(chat_fn, messages=messages, tools=tools, model=self._session_model)
+        return stream_chat(partial(run, temperature=self.REASONING_TEMPERATURE, **extra), call)
 
     def _find_tools(
         self, tc: dict[str, Any], arguments: Any, state: dict[str, Any], messages: list
@@ -469,16 +479,25 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             # Reason: nothing quotable, so ask once more with no tools offered; the model
             # can then only answer.
             messages.append(LLMMessage(role="user", content=OUT_OF_STEPS))
+            call = ModelCall(bool(state.get("stream_tokens")), self.agent_name)
             try:
                 escalation = state.get("think_escalation")
                 think = bool(escalation and escalation.active)
-                response = await self._chat(chat_fn, messages, None, think)
+                async with contextlib.aclosing(
+                    self._chat(call, chat_fn, messages, None, think)
+                ) as events:
+                    async for event in events:
+                        yield event
             except Exception as exc:
                 yield self.stream_error(model_call_error(exc, self._session_model))
                 return
+            response = call.response
             text = (response.content or "").strip()
             if text and not response.tool_calls and "<tool_call>" not in text:
                 fallback = text
+            else:
+                for event in call.dropped():
+                    yield event
         if fallback:
             yield self.stream_result(fallback)
         else:
