@@ -330,6 +330,7 @@ async function sendMessage(text) {
   if (newChatPending) await newChatPending.catch(() => {});
   addUserMsg(text);
   const activity = WitsActivity.createActivityLine(chatEl, { onChange: scrollDown });
+  const draft = WitsStream.createDraft(chatEl, { onChange: scrollDown });
 
   const typing = el("div", "typing", "WITS is working");
   chatEl.appendChild(typing);
@@ -377,8 +378,16 @@ async function sendMessage(text) {
             activity.addTool(phase ? `${payload.content} (${phase})` : payload.content);
           }
           else if (payload.type === "observation") activity.addObservation(payload.content, payload.source);
-          else if (payload.type === "result") { addAssistantMsg(payload.content); sawResult = true; }
+          else if (payload.type === "trace") activity.addNote(payload.content);
+          else if (payload.type === "token") {
+            // Reason: once the reply is being written, "WITS is working" says nothing new.
+            typing.hidden = true;
+            draft.append(payload.content);
+          }
+          else if (payload.type === "draft_clear") { draft.clear(); typing.hidden = false; }
+          else if (payload.type === "result") { draft.finish(); addAssistantMsg(payload.content); sawResult = true; }
           else if (payload.type === "error") {
+            draft.finish();
             addErrorMsg(payload.content, payload.user_error);
             sawResult = true;
           }
@@ -406,6 +415,7 @@ async function sendMessage(text) {
     }
   } catch (e) {
     if (abort.signal.aborted) {
+      draft.stop(); // keep what was written, marked as cut off
       addStoppedNote();
     } else if (e.message !== "unauthorized") {
       addErrorMsg("Can't reach the WITS web server.", {
@@ -416,6 +426,7 @@ async function sendMessage(text) {
     }
   } finally {
     typing.remove();
+    draft.finish(); // no-op after a result or a stop; never leave a draft behind
     busy = false;
     chatAbort = null;
     setSendButtonMode(false);

@@ -499,6 +499,11 @@ class ConversationSettings(BaseModel):
     tools: ToolTierSettings = Field(default_factory=ToolTierSettings)
     long_writing: LongWritingSettings = Field(default_factory=LongWritingSettings)
     think_escalation: ThinkEscalationSettings = Field(default_factory=ThinkEscalationSettings)
+    stream_tokens: bool = Field(
+        default=True,
+        description="Owner turns in the native loop show the reply as it is written "
+        "(token events). Guests never see tokens; their reply is checked as a whole first.",
+    )
     memory_types: list[str] = Field(
         default_factory=lambda: ["USER_FACT"],
         description="Memory segment types the native loop may put in the turn context. "

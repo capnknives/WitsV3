@@ -157,6 +157,11 @@ main#chat {
 .turn-note { align-self: flex-start; color: var(--fg-dim); font-size: 13px; }
 
 .typing { align-self: flex-start; color: var(--fg-dim); font-size: 14px; }
+.typing[hidden] { display: none; }
+/* A reply while it streams (chat-stream.js): plain text, replaced by the final reply. */
+.msg.assistant.draft::after { content: " ▍"; opacity: 0.5; }
+.msg.assistant.draft.cut-off { opacity: 0.6; }
+.msg.assistant.draft.cut-off::after { content: none; }
 .typing::after { content: "…"; animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: 0.3; } }
 

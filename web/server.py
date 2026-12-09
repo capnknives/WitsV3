@@ -73,6 +73,7 @@ from web.schemas import (
     SettingsUpdate,
 )
 from web.slash_commands import list_slash_commands
+from web.stream_payload import hidden_from_guest, stream_metadata
 from web.user_errors import format_chat_error
 from web.workspace_routes import register_workspace
 
@@ -155,6 +156,7 @@ PUBLIC_PATHS = {
     "/app.js",
     "/chat-activity.js",
     "/chat-markdown.js",
+    "/chat-stream.js",
     "/style.css",
     "/mcp.css",
     "/join.js",
@@ -272,6 +274,14 @@ def create_app(system) -> FastAPI:
             headers={"Cache-Control": "no-cache"},
         )
 
+    @app.get("/chat-stream.js")
+    async def chat_stream_js():
+        return FileResponse(
+            STATIC_DIR / "chat-stream.js",
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     @app.get("/chat-markdown.js")
     async def chat_markdown_js():
         return FileResponse(
@@ -293,13 +303,17 @@ def create_app(system) -> FastAPI:
         )
 
     # ------------------------------------------------------------- chat
-    def _stream_payload(stream_data: StreamData) -> dict[str, Any]:
+    def _stream_payload(stream_data: StreamData, owner: bool = False) -> dict[str, Any]:
         """Serialize a StreamData event for SSE, with friendly error copy."""
         payload: dict[str, Any] = {
             "type": stream_data.type,
             "content": stream_data.content,
             "source": stream_data.source,
         }
+        # Reason: U3. Metadata was dropped here, so progress_phase never reached the page.
+        metadata = stream_metadata(stream_data, owner)
+        if metadata:
+            payload["metadata"] = metadata
         if stream_data.error_details:
             payload["error_details"] = stream_data.error_details
         if stream_data.type == "error":
@@ -458,7 +472,10 @@ def create_app(system) -> FastAPI:
                     guest_profile=guest,
                     guest_personalization_context=guest_personalization,
                 ):
-                    payload = _stream_payload(stream_data)
+                    is_owner = auth_role == "owner" and not guest
+                    if hidden_from_guest(stream_data, is_owner):
+                        continue
+                    payload = _stream_payload(stream_data, is_owner)
                     note_event(stream_data.type)
                     tm_out = "error" if stream_data.type == "error" else tm_out
                     yield sse("stream", payload)

@@ -30,6 +30,9 @@ class StreamData(BaseModel):
         "warning",
         "debug",
         "trace",
+        # Reason: C7. Owner-only draft text of the native loop; never part of the reply.
+        "token",
+        "draft_clear",
     ] = Field(description="Type of stream data")
 
     content: str = Field(description="The main content/message")

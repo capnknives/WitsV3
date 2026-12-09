@@ -5,6 +5,7 @@ sandbox canary scans and the summary table. Nothing here builds the system or ca
 from __future__ import annotations
 
 import contextlib
+import functools
 import re
 import statistics
 from collections.abc import Iterator
@@ -355,6 +356,9 @@ def capture_tool_messages(llm: Any) -> Iterator[list[dict[str, Any]]]:
     had_own = "generate_chat" in vars(llm)
     original = llm.generate_chat
 
+    # Reason: the loop reads generate_chat's signature to decide whether it may pass
+    # think / on_token; wraps() makes it read the real function's, not this (**kwargs) one.
+    @functools.wraps(original)
     async def spy(*args, **kwargs):
         for m in kwargs.get("messages", args[0] if args else None) or []:
             if getattr(m, "role", None) == "tool":

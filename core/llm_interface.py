@@ -13,6 +13,7 @@ import httpx
 
 # Import AppConfig and relevant settings models from core.config
 from .config import OllamaSettings, WitsV3Config
+from .ollama_chat_stream import TokenCallback, read_chat_stream, tool_calls_from
 from .turn_metrics import record_first_token, record_llm_call
 
 logger = logging.getLogger(__name__)
@@ -263,6 +264,7 @@ class OllamaInterface(BaseLLMInterface):
         think: bool | None = None,
         keep_alive: str | None = None,
         num_predict: int | None = None,
+        on_token: TokenCallback | None = None,
     ) -> LLMResponse:
         """Ollama /api/chat with optional native tool calling.
 
@@ -276,9 +278,12 @@ class OllamaInterface(BaseLLMInterface):
                 that list the "thinking" capability.
             keep_alive: Model residency (defaults to ollama_settings.keep_alive).
             num_predict: Output token cap; unset leaves Ollama's default.
+            on_token: When set, the reply is streamed: the callback gets None at the
+                start of every attempt (drop what was shown), then each content delta.
+                Thinking deltas are never passed. Unset keeps the non-streaming request.
 
         Returns:
-            The model reply with any tool calls.
+            The model reply with any tool calls (the same shape streamed or not).
         """
         effective_model = model or self.ollama_settings.default_model
         payload: dict[str, Any] = {
@@ -292,7 +297,7 @@ class OllamaInterface(BaseLLMInterface):
                 }
                 for m in messages
             ],
-            "stream": False,
+            "stream": on_token is not None,
             "options": {
                 "temperature": (
                     temperature
@@ -321,18 +326,27 @@ class OllamaInterface(BaseLLMInterface):
             record_llm_call("chat", effective_model, (time.perf_counter() - started) * 1000.0, data)
             message = data.get("message") or {}
             content = message.get("content", "") or ""
-            raw_calls = message.get("tool_calls") or []
-            tool_calls: list[dict[str, Any]] = []
-            for call in raw_calls:
-                fn = call.get("function") or {}
-                tool_calls.append(
-                    {
-                        "name": fn.get("name", ""),
-                        "arguments": fn.get("arguments", {}),
-                    }
-                )
+            return LLMResponse(
+                content=content, tool_calls=tool_calls_from(message.get("tool_calls")) or None
+            )
+
+        async def _chat_stream() -> LLMResponse:
+            started = time.perf_counter()
+            content, tool_calls, final = await read_chat_stream(
+                self.http_client,
+                f"{self.ollama_settings.url}/api/chat",
+                payload,
+                self.ollama_settings.request_timeout,
+                on_token,
+            )
+            # Reason: the done chunk carries the eval counts the turn record reads.
+            record_llm_call(
+                "chat", effective_model, (time.perf_counter() - started) * 1000.0, final
+            )
             return LLMResponse(content=content, tool_calls=tool_calls or None)
 
+        if on_token is not None:
+            return await self._execute_with_retry("Chat generation", _chat_stream)
         return await self._execute_with_retry("Chat generation", _chat)
 
     async def stream_text(
