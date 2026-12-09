@@ -464,6 +464,28 @@ def _resolve(path: str | Path) -> Path:
     return candidate.resolve()
 
 
+def _resolve_read(path: str | Path, config: Any | None) -> Path:
+    """Resolve a read: a relative path missing from the repo is looked for in the base.
+
+    Reason: Gemini Dec 9 audit. write_file("pong.py") lands in ``<base>/projects`` while a
+    relative read resolved in the repo only, so reading "pong.py" back said the file does
+    not exist. The repo stays first (WITS reads its own code relatively); the fallback is
+    used only when it exists, and enforce() still decides on the result, so this opens
+    nothing a full path could not already read.
+    """
+    resolved = _resolve(path)
+    relative = Path(path).expanduser()
+    # Reason: ".." is left to the repo reading, so the fallback cannot probe other folders.
+    if relative.is_absolute() or ".." in relative.parts or resolved.exists():
+        return resolved
+    base = _base_dir(config)
+    for folder in (base / "projects", base):
+        candidate = (folder / relative).resolve()
+        if candidate.exists():
+            return candidate
+    return resolved
+
+
 def resolve_write_path(file_path: str | Path, config: Any | None = None) -> Path:
     """Where write_file puts *file_path*: relative paths land in the projects folder."""
     candidate = Path(file_path).expanduser()
@@ -489,7 +511,7 @@ def enforce(
         # Reason: check the spelling as supplied, since resolve() on Windows strips
         # trailing dots and spaces that alias protected names.
         alias = alias_reason(str(path), roots.windows)
-        resolved = _resolve(path)
+        resolved = _resolve_read(path, config) if mode == "read" else _resolve(path)
         decision = (
             Decision(False, f"never allowed: {alias}", False, _pure(resolved, roots.windows))
             if alias

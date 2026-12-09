@@ -66,6 +66,27 @@ _NOUNS = (
     r"bash|javascript"
 )
 _FILE_NAME = r"[\w-]+\.[a-z][a-z0-9]{0,4}\b"
+# Reason: Gemini Dec 9 audit, checked on 3cadd8f. The loose _FILE_NAME above also matches
+# dotted code names, so "write a Node.js function", "a snippet with json.loads" and "How do
+# I use asyncio.run in Python?" counted as save requests: the preload told the model to
+# save inline code, and the how-to question escaped WRITE_FOR_A_QUESTION. A save request
+# needs a name that ends in a real file extension, is not a framework or library name,
+# and is not a call ("response.json()").
+_FILE_EXTENSIONS = (
+    "py|pyw|js|mjs|cjs|ts|tsx|jsx|html|htm|css|md|txt|json|yaml|yml|toml|ini|cfg|conf|"
+    "sh|ps1|bat|cmd|sql|csv|tsv|xml|log|rst|ipynb|java|c|h|cpp|hpp|cs|go|rs|rb|php|lua|"
+    "swift|kt"
+)
+_NOT_FILES = (
+    r"(?:node|next|vue|react|three|express|nuxt|angular|ember|d3|chart|p5|svelte|deno|bun)"
+    r"\.js\b"
+    r"|(?:console|math|np|numpy)\.log\b"
+    r"|(?:response|res|resp|request|req)\.json\b"
+)
+_REAL_FILE_NAME = rf"(?<![\w.])(?!{_NOT_FILES})[\w-]+(?:\.[\w-]+)*\.(?:{_FILE_EXTENSIONS})\b(?!\()"
+# Reason: _INTENT_RE and _PROJECT_TARGET_RE keep the loose _FILE_NAME on purpose. They feed
+# the loose follow-up rule, where refusing a wanted write is the worse mistake ("make
+# report.docx" has no verb from _VERBS and passes on the file name alone).
 _INTENT_RE = re.compile(rf"\b(?:{_VERBS}|{_NOUNS})\b|{_FILE_NAME}", re.IGNORECASE)
 
 # A how-to question: the message opens (after a greeting) by asking for a way to do it.
@@ -95,7 +116,7 @@ _SAVE_REQUEST_RE = re.compile(
     r"|\b(?:and|then|also|please)\s+(?:save|store|export)\b"
     r"|\b(?:to|as|in|into)\s+(?:a|the|my)\s+(?:\w+\s+)?file\b"
     rf"|\b{_FILE_AREA}\b"
-    rf"|{_FILE_NAME}",
+    rf"|{_REAL_FILE_NAME}",
     re.IGNORECASE,
 )
 _IT = r"(?:it|that|this)"

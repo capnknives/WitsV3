@@ -436,6 +436,42 @@ async def test_relative_read_resolves_in_the_repo_when_the_base_anchor_is_elsewh
     assert pa.resolve_write_path("a.txt", env.config) == env.base / "projects" / "a.txt"
 
 
+async def test_relative_read_falls_back_to_the_base_folders(env):
+    # Gemini Dec 9 audit: write_file("pong.py") lands in <base>/projects, and reading
+    # "pong.py" back resolved in the repo only and said the file does not exist.
+    projects = env.base / "projects"
+    (projects / "pong.py").write_text("print('pong')")
+    (projects / "game").mkdir()
+    (env.base / "outbox" / "out.txt").write_text("o")
+    assert pa.resolve_write_path("pong.py", env.config) == projects / "pong.py"
+    assert await check("pong.py", "read", config=env.config) == (projects / "pong.py").resolve()
+    assert await check("game", "read", config=env.config) == (projects / "game").resolve()
+    found = await check("outbox/out.txt", "read", config=env.config)
+    assert found == (env.base / "outbox" / "out.txt").resolve()
+    # The repo is still read first, and a path found nowhere keeps its repo reading.
+    (env.repo / "pong.py").write_text("repo copy")
+    assert await check("pong.py", "read", config=env.config) == (env.repo / "pong.py").resolve()
+    assert await check("missing.py", "read", config=env.config) == env.repo.resolve() / "missing.py"
+
+
+async def test_relative_read_fallback_opens_nothing_new(env):
+    projects = env.base / "projects"
+    (projects / ".env").write_text("SECRET=1")
+    (env.outside / "secret.txt").write_text("s")
+    (projects / "link.txt").symlink_to(env.outside / "secret.txt")
+    # Never-list names and symlinks out of the base are refused as for a full path.
+    for path in (".env", "link.txt", "../outside/secret.txt", "projects/../../outside/secret.txt"):
+        with pytest.raises(PermissionError):
+            await check(path, "read", config=env.config)
+    # Only reads fall back: other modes keep the repo reading and its refusal.
+    (projects / "pong.py").write_text("print('pong')")
+    with pytest.raises(PermissionError, match="verified-edit"):
+        await check("pong.py", "write", config=env.config)
+    # A guest's relative read is still judged by the role's read folders.
+    with pytest.raises(PermissionError):
+        await check("pong.py", "read", role="guest", config=env.config)
+
+
 async def test_old_documents_path_is_not_indexed(env, tmp_path):
     from core.config import WitsV3Config
     from core.memory_manager import MemoryManager

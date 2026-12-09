@@ -696,7 +696,12 @@ function startNewChat() {
 async function createNewChat() {
   try {
     const res = await api("/api/sessions", { method: "POST" });
-    const body = await res.json();
+    // Reason: Gemini Dec 9 audit. A server error has no session_id, so sessionId became
+    // undefined and "undefined" was stored; the old chat is kept instead.
+    const body = res.ok ? await res.json() : null;
+    if (!body || typeof body.session_id !== "string" || !body.session_id) {
+      throw new Error("new chat failed");
+    }
     sessionId = body.session_id;
     localStorage.setItem("wits_session", sessionId);
     chatEl.innerHTML = "";

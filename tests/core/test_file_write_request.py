@@ -258,3 +258,46 @@ def test_requests_to_change_wits_are_refused(message):
 )
 def test_project_work_is_not_a_change_to_wits(message):
     assert not asks_to_change_wits(message)
+
+
+# Gemini Dec 9 audit: a dotted code name is not a file name.
+@pytest.mark.parametrize(
+    "message",
+    [
+        "write a Node.js function that adds two numbers",
+        "write a python snippet with json.loads",
+        "How do I use asyncio.run in Python?",
+        "write a small Next.JS page component",
+        "write a function that calls console.log twice",
+        "write a helper that returns response.json() as a dict",
+        "use os.path.join and time.sleep in a loop",
+    ],
+)
+def test_dotted_code_names_are_not_save_requests(message):
+    assert not asks_to_save(message)
+
+
+def test_a_how_to_question_with_a_dotted_code_name_is_still_a_question():
+    assert write_refusal("How do I use asyncio.run in Python?") == WRITE_FOR_A_QUESTION
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "save it as pong.py",
+        "write notes to todo.txt",
+        "make index.html",
+        "code it in so WITS logs to bug.txt",
+        "write a server in app.js",
+        "put the config in settings.local.json",
+        "update README.MD with the steps",
+    ],
+)
+def test_real_file_names_are_still_save_requests(message):
+    assert asks_to_save(message)
+
+
+def test_the_loose_follow_up_rule_still_reads_any_dotted_name():
+    # Design choice: only the save request was tightened. The loose rule refuses a write
+    # only when nothing recent could be about a file, and "make report.docx" must pass.
+    assert file_was_asked_for("make report.docx")

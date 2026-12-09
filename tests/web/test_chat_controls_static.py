@@ -140,3 +140,17 @@ def test_new_chat_is_single_flight_and_not_started_mid_turn():
     create = src[src.index("async function createNewChat()") :]
     create = create[: create.index("addEventListener")]
     assert create.index("sessionId = body.session_id;") < create.index("addAssistantMsg(")
+
+
+def test_new_chat_keeps_the_old_session_when_the_server_fails():
+    # Gemini Dec 9 audit: with no res.ok check a server error set sessionId to undefined
+    # and stored "undefined" in localStorage.
+    src = _read("app.js")
+    create = src[src.index("async function createNewChat()") :]
+    create = create[: create.index("addEventListener")]
+    guard = create.index("res.ok")
+    check = create.index('typeof body.session_id !== "string"')
+    assign = create.index("sessionId = body.session_id;")
+    assert guard < check < assign < create.index('localStorage.setItem("wits_session"')
+    assert create.count("sessionId =") == 1
+    assert "Couldn't start a new chat" in create[assign:]

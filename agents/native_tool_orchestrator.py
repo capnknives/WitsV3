@@ -357,13 +357,26 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             return
         call = {"name": LOAD_SKILL, "arguments": {"skill": self.CODING_SKILL}}
         messages.append(assistant_tool_message("", [call]))
+        # Reason: Gemini Dec 9 audit. _run_tool sets tool_ok for the preload's load_skill,
+        # which switched off the ANNOUNCED_NOT_DONE check (orchestrator_synthesis reads
+        # ``tool_ok is False``) on every preloaded coding turn. The preload is not a call
+        # the model made, so the value from before it is put back below.
+        had_tool_ok, tool_ok_before = "tool_ok" in state, state.get("tool_ok")
         async for event in self._run_tool(call, state, messages, LOAD_SKILL, call["arguments"]):
             yield event
+        if had_tool_ok:
+            state["tool_ok"] = tool_ok_before
+        else:
+            state.pop("tool_ok", None)
         # Reason: code decides step 6 of the skill. On run 3 (Dec 8) the model loaded the
         # skill for golden owner-pong-script and still left the script in the reply on
         # every run. Only this call's reply is extended, so a load_skill call the model
         # makes later is answered with the skill text alone.
-        verdict = self.SAVE_THE_CODE if asks_to_save(user_input) else self.CODE_IN_THE_REPLY
+        # Reason: Gemini Dec 9 audit. "code it in so WITS logs to bug.txt" names a file, so
+        # the model was told to save while write_refusal (WRITE_CANNOT_CHANGE_WITS) made
+        # _run_tool refuse write_file. A turn whose write is refused never says save.
+        may_save = asks_to_save(user_input) and not state.get("write_refusal")
+        verdict = self.SAVE_THE_CODE if may_save else self.CODE_IN_THE_REPLY
         messages[-1].content = f"{messages[-1].content}\n\n{verdict}"
         # Reason: C6 counts model rounds; the preload is not one.
         state.pop("round_ok", None)
