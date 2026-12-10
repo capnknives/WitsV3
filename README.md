@@ -14,7 +14,7 @@ A local-first LLM orchestration system. Talk to it in a browser (or the CLI); it
 
 | Area | State |
 |------|--------|
-| Test suite | **2964 passed, 3 skipped** in a local run on 2026-12-09 — `pytest tests/ -q --no-cov` |
+| Test suite | **3002 passed, 3 skipped** in a local run on 2026-12-10 — `pytest tests/ -q --no-cov` |
 | Release branch | **`main`** |
 | Models (default) | `qwen3:8b` (general + routing), `qwen2.5-coder:7b` (coding), `nomic-embed-text` (embeddings) |
 | GPU target | Configured models fit in ~8 GB VRAM when fully on-GPU |
@@ -191,6 +191,7 @@ See [`docs/architecture/conversation-pipeline.md`](docs/architecture/conversatio
 | Thinking when a turn gets stuck | After two tool rounds in one turn where no call succeeded, WITS turns the model's thinking on for the rest of that turn and says so; start a message with `/think` to have it on from the first round. Only models that support thinking are affected. Config: `conversation.think_escalation`. Native loop only |
 | Stop a turn, and see tool work on one line | Web UI: while WITS is working the send button is a Stop button; a stopped turn is saved as “Stopped before finishing.” Each turn's tool calls and tool output sit under one collapsed line (“Used 2 tools: read_file, web_search”); open it to see them |
 | See the reply as it is written | Web UI, owner turns on the native loop: the reply appears word by word as a draft and is replaced by the finished reply; a stopped turn keeps the partial text, greyed out (it is not saved). A call WITS refuses shows as a line under the turn's activity line. Guests never see the draft. Built December 9, 2026, not yet run on `qwen3:8b`. Config: `conversation.stream_tokens`. Events: [`docs/architecture/chat-stream.md`](docs/architecture/chat-stream.md) |
+| A reply that never ends is cut off | Each model call of the native loop may write at most `conversation.reply_token_cap` tokens (default 4096, thinking included; `0` turns the limit off). A reply that reaches it is shown as far as it got, with a line under the turn's activity line; one with no text at all ends the turn with a plain error. A chat or text request that Ollama does not finish within `ollama_settings.request_timeout` (120 seconds) is not sent again; a request that cannot reach Ollama is still retried. Built December 10, 2026, not yet run on `qwen3:8b` |
 | Edit project code safely | “Fix the bug in `tools/foo.py`” → verified-edit pipeline |
 | Autonomous maintenance | Daily self-repair scan (config: `self_repair.*`) |
 | Guest / family tester on LAN | `/join` with invite code (opt-in; no owner token) |

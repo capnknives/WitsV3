@@ -54,6 +54,7 @@ conversation:
     enabled: true
     after_failed_rounds: 2  # tool rounds where no call succeeded
   # stream_tokens: true  # owner turns show the reply as it is written; guests never see tokens
+  # reply_token_cap: 4096  # most tokens one model call may write, thinking included; 0 = no cap
 workspace:
   enabled: false  # needs WITSV3_WEB_TOKEN in .env; the ntfy topic is WITSV3_NTFY_TOPIC in .env
   db_path: var/data/workspace.db

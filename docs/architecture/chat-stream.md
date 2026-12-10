@@ -1,7 +1,7 @@
 ---
 title: "Chat stream: the events of /api/chat"
 created: "2026-12-09"
-last_updated: "2026-12-09"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -44,7 +44,7 @@ in the page as text only (`textContent`), never as HTML.
 | `action` | Legacy router path | What is about to run | Sometimes `tool_name` | Yes, in the turn's trace |
 | `tool_call` | Native loop: one per tool that ran. Legacy path: tool progress | `Called <tool>` or a progress line | Native loop: `tool_name`, `ok` (true or false). Progress: `tool_name`, `progress_phase` | Yes, in the turn's trace |
 | `observation` | Both paths | What a tool returned, or why a call was blocked | Sometimes | Yes, in the turn's trace |
-| `trace` | Native loop | One plain sentence, e.g. `Refused a call to write_file` | `tool_name` ("" for a call written as text), `outcome: "rejected"`, `reason` (the message the model was sent) | No |
+| `trace` | Native loop | One plain sentence, e.g. `Refused a call to write_file` | `tool_name` ("" for a call written as text or a cut-off reply), `outcome` (`"rejected"` or `"capped"`), `reason` (the message the model was sent; `reply_token_cap` for a cut-off reply) | No |
 | `token` | Native loop, owner turns only | The next piece of the reply being written | None | No |
 | `draft_clear` | Native loop, owner turns only | Empty | None | No |
 | `result` | Both paths | The reply | Sometimes | Yes: it is the reply |
@@ -67,6 +67,19 @@ nothing ran. It sends one `trace` event instead. Two things refuse a call:
 A call that ran, whether it succeeded or failed, is a `tool_call` event with `ok`. A
 call stopped by the write rules is an `observation` saying why. A guard `stop` ends
 the turn with an `error` or `result`. None of these sends a `trace` event.
+
+### `trace`: a reply that reached the length limit
+
+Every model call of the native loop is sent `conversation.reply_token_cap` (default
+4096) as Ollama's `num_predict`, so a model that never stops writing ends at the limit
+and not at the request timeout. Thinking tokens count toward it. `0` sends no limit. When
+Ollama reports that a reply was cut off there (`done_reason: "length"`), the loop sends
+one `trace` event with `outcome: "capped"` (`agents/native_reply_cap.py`), and then:
+
+- a reply with text is the turn's `result`, cut off where it ended;
+- a reply with tool calls goes on as usual;
+- a reply with no text and no tool call (the whole allowance went on thinking) ends the
+  turn with an `error` that says so. The model is not asked again.
 
 `trace` events are live only for now: they are not saved with the reply, so they are
 not shown again after a reload.

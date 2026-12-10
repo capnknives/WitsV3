@@ -9,6 +9,7 @@ import json
 import logging
 from typing import Any
 
+from agents.native_reply_cap import EmptyCappedReply
 from core.llm_interface import LLMMessage
 from core.prompt_prefix import order_tools
 from core.schemas import StreamData
@@ -112,6 +113,8 @@ def resident_model(config: Any) -> str:
 
 def model_call_error(exc: Exception, model: str | None) -> str:
     """Event text for a failed model call; a missing model is named in plain words."""
+    if isinstance(exc, EmptyCappedReply):
+        return str(exc)  # already a plain sentence for the owner
     text = str(exc)
     if "404" in text or "not found" in text.lower():
         return (

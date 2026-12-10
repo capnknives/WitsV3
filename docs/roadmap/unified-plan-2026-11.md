@@ -1,7 +1,7 @@
 ---
 title: "WitsV3 Unified Execution Plan"
 created: "2026-11-21"
-last_updated: "2026-12-08"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -225,6 +225,12 @@ the gate.
   `agents/native_token_stream.py`, `web/static/chat-stream.js`); guests never get tokens.
   The events are listed in `docs/architecture/chat-stream.md`. Approval cards still wait
   for U5.
+  Stall fix, December 10, 2026, not yet run on `qwen3:8b`: two golden cases timed out on
+  the PC because the model never stopped writing (about 7,400 tokens, past the 8,192
+  context) and the timed-out request was then sent again. Every model call of the native
+  loop now carries a reply cap (`conversation.reply_token_cap`, 4,096 tokens, thinking
+  included; `agents/native_reply_cap.py`), a cut-off reply is noted with a `trace` event,
+  and a chat or text generation that times out is not sent again (`core/llm_retry.py`).
 - [ ] C8 PC test: cache save and restore on `llama-server` across a model swap.
   Parked December 8, 2026 (not dropped); decision open with the owner.
 

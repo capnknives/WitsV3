@@ -504,6 +504,22 @@ class ConversationSettings(BaseModel):
         description="Owner turns in the native loop show the reply as it is written "
         "(token events). Guests never see tokens; their reply is checked as a whole first.",
     )
+    reply_token_cap: int = Field(
+        # Reason: without a cap a reply that never emits a stop token runs until the
+        # request times out (PC log, December 9: about 7,400 tokens, past the 8,192
+        # context). Ollama counts thinking tokens against num_predict, so the cap has to
+        # hold the thinking of an escalated turn plus the longest thing one model call
+        # writes: a whole file passed to write_file, or a reply of about 700 words (about
+        # 1,000 tokens). Long pieces such as golden owner-story-great-war are written by
+        # write_long_text, section by section under its own cap (1,800), so they need no
+        # room here. 4096 is half of num_ctx, leaving the other half for the prompt, and
+        # at the measured 63 to 69 tokens a second it ends in about 65 seconds, well
+        # inside request_timeout (120).
+        default=4096,
+        ge=0,
+        description="Most tokens one model call of the native loop may write, thinking "
+        "included (Ollama num_predict). 0 sends no cap.",
+    )
     memory_types: list[str] = Field(
         default_factory=lambda: ["USER_FACT"],
         description="Memory segment types the native loop may put in the turn context. "
