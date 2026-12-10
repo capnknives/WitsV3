@@ -32,7 +32,8 @@ from agents.native_loop_support import (
     tool_call_event,
     tool_reply,
 )
-from agents.native_token_stream import ModelCall, may_stream, rejected_event, stream_chat
+from agents.native_reply_cap import capped_chat, reply_cap_kwargs
+from agents.native_token_stream import ModelCall, may_stream, rejected_event
 from agents.routing_classifier import is_code_authoring_request
 from agents.tool_tiers import (
     FIND_TOOLS,
@@ -401,12 +402,12 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         Returns an async generator of the call's ``token`` / ``draft_clear`` events (C7);
         it yields nothing when the turn does not stream.
 
-        Reason: ``think`` is sent only when escalated, so the configured default
-        (ollama_settings.think) applies otherwise and callers without the argument work.
+        Reason: ``think`` is sent only when escalated, so the configured default applies
+        otherwise. Every call carries the reply cap (agents/native_reply_cap.py).
         """
-        extra = {"think": True} if think else {}
+        extra = {**reply_cap_kwargs(self.config, chat_fn), **({"think": True} if think else {})}
         run = partial(chat_fn, messages=messages, tools=tools, model=self._session_model)
-        return stream_chat(partial(run, temperature=self.REASONING_TEMPERATURE, **extra), call)
+        return capped_chat(partial(run, temperature=self.REASONING_TEMPERATURE, **extra), call)
 
     def _find_tools(
         self, tc: dict[str, Any], arguments: Any, state: dict[str, Any], messages: list

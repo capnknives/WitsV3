@@ -13,6 +13,7 @@ import httpx
 
 # Import AppConfig and relevant settings models from core.config
 from .config import OllamaSettings, WitsV3Config
+from .llm_retry import reply_timed_out, reply_timeout_error
 from .ollama_chat_stream import TokenCallback, read_chat_stream, tool_calls_from
 from .turn_metrics import record_first_token, record_llm_call
 
@@ -34,6 +35,8 @@ class LLMMessage:
 class LLMResponse:
     content: str
     tool_calls: list[dict[str, Any]] | None = None
+    # Ollama's done_reason for a chat reply: "stop", or "length" when num_predict cut it.
+    done_reason: str | None = None
 
 
 # Define a generic type for the retry function
@@ -147,9 +150,21 @@ class OllamaInterface(BaseLLMInterface):
         return payload
 
     async def _execute_with_retry(
-        self, operation_name: str, func: Callable[..., Awaitable[T]], *args, **kwargs
+        self,
+        operation_name: str,
+        func: Callable[..., Awaitable[T]],
+        *args,
+        resend_after_timeout: bool = False,
+        **kwargs,
     ) -> T:
-        """Execute a function with retry logic on failure."""
+        """Execute a function with retry logic on failure.
+
+        Args:
+            operation_name: Name used in log lines and errors.
+            func: The request to run.
+            resend_after_timeout: False (generation) raises ReplyTimeoutError when the
+                reply times out instead of sending the same request again.
+        """
         max_attempts = self.ollama_settings.retry_attempts
         base_delay = self.ollama_settings.retry_delay
         use_exponential_backoff = self.ollama_settings.exponential_backoff
@@ -189,6 +204,13 @@ class OllamaInterface(BaseLLMInterface):
                 raise
 
             except httpx.RequestError as e:
+                # Reason: Ollama had the prompt and the model did not stop in time (PC
+                # log, December 9: a reply that never ended). The same prompt runs away
+                # again, so a resend only doubles the wait.
+                if reply_timed_out(e) and not resend_after_timeout:
+                    timeout = self.ollama_settings.request_timeout
+                    self.logger.error(f"{operation_name} timed out after {timeout}s; not resent.")
+                    raise reply_timeout_error(operation_name, timeout) from e
                 error_msg = (
                     f"{operation_name} failed (Attempt {attempt}/{max_attempts}): Connection error"
                 )
@@ -277,7 +299,8 @@ class OllamaInterface(BaseLLMInterface):
             think: Thinking flag (defaults to ollama_settings.think); only sent to models
                 that list the "thinking" capability.
             keep_alive: Model residency (defaults to ollama_settings.keep_alive).
-            num_predict: Output token cap; unset leaves Ollama's default.
+            num_predict: Output token cap (thinking tokens count); unset leaves Ollama's
+                default, which is no cap. A capped reply has done_reason "length".
             on_token: When set, the reply is streamed: the callback gets None at the
                 start of every attempt (drop what was shown), then each content delta.
                 Thinking deltas are never passed. Unset keeps the non-streaming request.
@@ -327,7 +350,9 @@ class OllamaInterface(BaseLLMInterface):
             message = data.get("message") or {}
             content = message.get("content", "") or ""
             return LLMResponse(
-                content=content, tool_calls=tool_calls_from(message.get("tool_calls")) or None
+                content=content,
+                tool_calls=tool_calls_from(message.get("tool_calls")) or None,
+                done_reason=data.get("done_reason"),
             )
 
         async def _chat_stream() -> LLMResponse:
@@ -343,7 +368,9 @@ class OllamaInterface(BaseLLMInterface):
             record_llm_call(
                 "chat", effective_model, (time.perf_counter() - started) * 1000.0, final
             )
-            return LLMResponse(content=content, tool_calls=tool_calls or None)
+            return LLMResponse(
+                content=content, tool_calls=tool_calls or None, done_reason=final.get("done_reason")
+            )
 
         if on_token is not None:
             return await self._execute_with_retry("Chat generation", _chat_stream)
@@ -491,7 +518,11 @@ class OllamaInterface(BaseLLMInterface):
 
             return embedding
 
-        return await self._execute_with_retry("Embedding generation", _get_embedding)
+        # Reason: an embedding has no reply that can run away; a slow one is a cold model
+        # load, which a second try gets past, so it keeps the resend.
+        return await self._execute_with_retry(
+            "Embedding generation", _get_embedding, resend_after_timeout=True
+        )
 
     async def is_service_available(self) -> bool:
         """Check if the Ollama service is available."""

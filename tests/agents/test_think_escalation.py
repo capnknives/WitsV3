@@ -51,7 +51,7 @@ class _LLM:
         self.replies, self.calls = list(replies), []
 
     async def generate_chat(self, messages, tools=None, model=None, temperature=None, **kwargs):
-        assert set(kwargs) <= {"think", "on_token"}  # on_token: C7 streaming
+        assert set(kwargs) <= {"think", "on_token", "num_predict"}  # C7 streaming, reply cap
         self.calls.append(
             {"messages": list(messages), "tools": tools, "think": kwargs.get("think", _UNSET)}
         )
