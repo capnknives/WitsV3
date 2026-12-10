@@ -181,7 +181,17 @@ class RuntimePathsSettings(BaseModel):
 
 
 class MemoryManagerSettings(BaseModel):
-    backend: str = Field(default="basic")  # basic, faiss_cpu, faiss_gpu, neural
+    # sqlite (default), faiss_cpu, faiss_gpu, basic, neural. "sqlite" keeps records and
+    # vectors in one file; if the sqlite-vec extension cannot load it falls back to faiss.
+    backend: str = Field(default="sqlite")
+    sqlite_path: str = Field(
+        default="var/data/wits_memory.sqlite3",
+        description="SQLite file for memory records and their vectors",
+    )
+    sessions_sqlite_path: str = Field(
+        default="var/data/wits_sessions.sqlite3",
+        description="SQLite file for chat sessions (used when backend is sqlite)",
+    )
     memory_file_path: str = Field(default="var/data/wits_memory.json")
     faiss_index_path: str = Field(default="var/data/wits_faiss_index.bin")
     neural_web_path: str = Field(default="var/data/neural_web.json")
@@ -908,6 +918,12 @@ def _apply_runtime_path_defaults(config: WitsV3Config) -> WitsV3Config:
     root = config.runtime_paths.root
     config.memory_manager.memory_file_path = upgrade_runtime_path(
         config.memory_manager.memory_file_path, root
+    )
+    config.memory_manager.sqlite_path = upgrade_runtime_path(
+        config.memory_manager.sqlite_path, root
+    )
+    config.memory_manager.sessions_sqlite_path = upgrade_runtime_path(
+        config.memory_manager.sessions_sqlite_path, root
     )
     config.memory_manager.faiss_index_path = upgrade_runtime_path(
         config.memory_manager.faiss_index_path, root

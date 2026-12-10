@@ -174,6 +174,9 @@ before a brief relies on it:
 - 2.8: keyword plus vector search in the same SQLite file; a new memory
   supersedes the old one; deletes remove a record everywhere in one
   transaction; memory extraction at session end, not after every turn.
+  Checked against the code on December 10, 2026 when 2.8 was built: deletes in one
+  transaction are built (inside the memory store); the other three are not how the code
+  works today and are follow-ups. See the December 10 entry in the unified plan.
 - C7: once a turn has read untrusted content, writes wait for the owner, and
   the approval card shows the raw arguments.
 - 2.7: pin the hash of an outside MCP server's tool list.

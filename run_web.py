@@ -32,6 +32,7 @@ from core.config import load_config
 from core.logging_config import apply_logging_level
 from core.guest_access import guest_access_enabled
 from run import WitsV3System
+from web import owner_controls
 from web.server import create_app
 
 logger = logging.getLogger("WitsV3.WebUI")
@@ -160,6 +161,43 @@ def _restart_process() -> None:
     os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
+GRACEFUL_SHUTDOWN_SECONDS = 5
+
+
+async def serve_until_stopped(
+    server: "uvicorn.Server", system, auto_reload: bool
+) -> tuple[bool, str | None]:
+    """Serve until the server stops, then shut the system down (memory store included).
+
+    An owner ``/shutdown`` or ``/restart`` (web/owner_controls.py) asks the server to stop
+    here instead of killing the process, so FastAPI's shutdown and ``system.shutdown()``
+    both run and the SQLite store is closed before the process exits or relaunches.
+
+    Returns:
+        ``(restart_requested, owner_action)``: whether auto-reload asked for a restart, and
+        ``"shutdown"``, ``"restart"`` or None for an owner command.
+    """
+    requested: dict[str, str] = {}
+
+    def _on_owner_exit(action: str) -> None:
+        requested["action"] = action
+        server.should_exit = True
+
+    owner_controls.register_exit_handler(_on_owner_exit)
+    restart_requested = False
+    try:
+        if auto_reload:
+            restart_requested = await _serve_with_auto_reload(server)
+        else:
+            await server.serve()
+    finally:
+        try:
+            await system.shutdown()
+        finally:
+            owner_controls.register_exit_handler(None)
+    return restart_requested, requested.get("action")
+
+
 def startup_urls(config, port: int, web_token: str) -> tuple[str, str | None]:
     """Return (localhost_url, lan_url_for_phone).
 
@@ -272,19 +310,23 @@ async def main(argv: list[str] | None = None) -> int:
     print()
 
     server = uvicorn.Server(
-        uvicorn.Config(app, host=host, port=port, log_level="info", access_log=False)
+        uvicorn.Config(
+            app,
+            host=host,
+            port=port,
+            log_level="info",
+            access_log=False,
+            # Reason: without a limit uvicorn waits for every open connection (a chat
+            # stream in another tab) before it stops, so a restart could hang.
+            timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
+        )
     )
-    restart_requested = False
-    try:
-        if auto_reload:
-            restart_requested = await _serve_with_auto_reload(server)
-        else:
-            await server.serve()
-    finally:
-        await system.shutdown()
+    restart_requested, owner_action = await serve_until_stopped(server, system, auto_reload)
 
     if restart_requested:
         _restart_process()  # replaces this process; does not return
+    if owner_action == "restart":
+        owner_controls.relaunch()  # a new process; this one ends by returning
     return 0
 
 

@@ -130,10 +130,14 @@ class WitsV3System:
                     )
                 logger.info("Docker sandbox ready: %s", detail[:200])
 
-            from core.session_store import load_persisted_sessions_into
+            from core.session_store import restore_sessions
 
-            root = self.config.runtime_paths.root
-            restored = load_persisted_sessions_into(self.session_histories, root)
+            try:
+                restored = restore_sessions(self.session_histories, self.config)
+            except Exception as restore_err:
+                # Reason: an unreadable session store must not stop WITS starting.
+                logger.error("Could not restore chat sessions: %s", restore_err)
+                restored = 0
             if restored:
                 logger.info("Restored %s persisted chat session(s) from disk", restored)
             # Initialize LLM interface with model reliability
@@ -567,9 +571,9 @@ class WitsV3System:
             final_response = "\n".join(response_parts)
             conversation.add_message("assistant", final_response)
             try:
-                from core.session_store import persist_session
+                from core.session_store import save_session
 
-                persist_session(conversation, self.config.runtime_paths.root)
+                save_session(conversation, self.config)
             except Exception as persist_err:
                 logger.warning("Session persist failed: %s", persist_err)
 
@@ -584,9 +588,9 @@ class WitsV3System:
             logger.error(f"Error processing request: {e}")
             conversation.add_message("assistant", error_msg)
             try:
-                from core.session_store import persist_session
+                from core.session_store import save_session
 
-                persist_session(conversation, self.config.runtime_paths.root)
+                save_session(conversation, self.config)
             except Exception as persist_err:
                 logger.warning("Session persist failed: %s", persist_err)
             return error_msg
@@ -634,8 +638,13 @@ class WitsV3System:
             logger.info("Self-repair scheduler shutdown complete")
 
         if self.memory_manager:
-            # Save any pending memory operations
-            pass
+            # Reason: the SQLite store runs in WAL mode; closing it folds the write-ahead
+            # log back into the file, so this must run before the process exits.
+            try:
+                await self.memory_manager.close()
+                logger.info("Memory store closed")
+            except Exception as close_err:
+                logger.error("Closing the memory store failed: %s", close_err)
 
         if self.mcp_registry:
             await self.mcp_registry.shutdown()

@@ -1,7 +1,7 @@
 ---
 title: "WitsV3 Modernization Roadmap"
 created: "2026-11-17"
-last_updated: "2026-12-08"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -92,7 +92,7 @@ part-time estimates.
 - [ ] 1.1 Remove unused dependencies from `requirements.txt` / `pyproject.toml` (part done December 8, 2026: `langchain`, `langchain-community` and `langchain-core` removed after a search found no import; the others in the table above are still listed)
 - [ ] 1.2 Move neural web, knowledge graph, cross-domain learning and meta-reasoning into a `research/` package outside the core
 - [ ] 1.3 One `wits` command (`wits web`, `wits cli`, `wits mcp`) replacing the `run*.py` files
-- [ ] 1.4 SQLite for sessions, memory records and the approval queue (FAISS stays for vectors; JSON becomes export only). Open decision for the owner before unified-plan item 2.8: keep FAISS for vectors, or move them into the same SQLite file with `sqlite-vec`. Not decided
+- [x] 1.4 SQLite for sessions, memory records and the approval queue (JSON becomes export only). Done December 10, 2026 with unified-plan item 2.8 (the approval queue has been in the workspace store since Stage 1). Vectors: decided by the owner on December 10, 2026: they move into the memory SQLite file with `sqlite-vec`, so that forgetting a record deletes its vector in the same transaction. FAISS stays as a selectable backend and as the fallback when the extension cannot load
 - [ ] 1.5 Anthropic and OpenAI-compatible providers beside `OllamaInterface`
 - [ ] 1.6 Native tool calling as default; `json_react` kept as fallback
 - [ ] 1.7 Replace `StdioMCPClient` with the official MCP SDK client (adds HTTP transport)
@@ -166,7 +166,7 @@ tokens to the OS keyring, and extend offline mode into a "pause all agents" swit
 - [ ] Whether any personal data may go to a cloud model (assumed: local by default, cloud per task with approval)
 - [ ] Hosted Claude access vs. local network only (assumed: local network first)
 - [ ] Keep neural web in this repo or split it out (assumed: `research/` package)
-- [ ] Vectors: FAISS (as item 1.4 is written) or `sqlite-vec` in the SQLite file. To decide before unified-plan item 2.8 starts (added December 8, 2026)
+- [x] Vectors: FAISS (as item 1.4 was written) or `sqlite-vec` in the SQLite file. Decided December 10, 2026, the owner's pick: `sqlite-vec` (added December 8, 2026)
 
 ## References
 

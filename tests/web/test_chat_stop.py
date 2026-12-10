@@ -74,10 +74,10 @@ def test_stopped_stream_is_persisted(tmp_path, monkeypatch):
 
     asyncio.run(_stop_after_first_stream_event(system))
 
-    from core.session_store import load_persisted_sessions_into
+    from core.session_store import restore_sessions
 
     reloaded: dict = {}
-    load_persisted_sessions_into(reloaded, "var")
+    restore_sessions(reloaded, system.config)
     assert any(
         m.content == STOPPED_REPLY for conv in reloaded.values() for m in conv.messages
     ), reloaded

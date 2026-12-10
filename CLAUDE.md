@@ -82,7 +82,7 @@ Agent hierarchy (`agents/`, all extend `BaseAgent`):
 
 Other core packages:
 
-- `core/` — `WitsV3Config` (`config.yaml`-backed), LLM interfaces (`llm_interface.py`, `enhanced_llm_interface.py` for reliability/fallback), memory backends (`basic` / `faiss_cpu` / `faiss_gpu` / `neural`), `schemas.py` (Pydantic models incl. `StreamData`), MCP adapters, `user_errors.py` for friendly LLM-outage messaging.
+- `core/` — `WitsV3Config` (`config.yaml`-backed), LLM interfaces (`llm_interface.py`, `enhanced_llm_interface.py` for reliability/fallback), memory backends (`sqlite`, the default, with `sqlite-vec` vectors / `faiss_cpu` / `faiss_gpu` / `basic` / `neural`), `schemas.py` (Pydantic models incl. `StreamData`), MCP adapters, `user_errors.py` for friendly LLM-outage messaging.
 - `tools/` — auto-discovered `BaseTool` implementations (~26 built-in): files, search, docs, MCP discovery, self-repair, neural-web helpers, etc. New tools must extend `BaseTool` and expose `get_llm_description()` / a schema for LLM tool-calling.
 - `web/` — FastAPI app with SSE streaming chat, static UI (no build step — edit `web/static/*` directly), settings/MCP pages.
 

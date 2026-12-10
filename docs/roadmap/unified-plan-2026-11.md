@@ -266,9 +266,14 @@ the gate.
   Briefed after 2.3
 - [ ] 2.4 Provider interface with OpenAI-compatible and Anthropic providers (1.5). The OpenAI-compatible provider also covers `llama-server` and the free cloud tiers; a provider is marked private-safe or not
 - [ ] 2.7 Official MCP SDK client (1.7)
-- [ ] 2.8 Sessions and memory records into SQLite (rest of 1.4). Memory writes follow the rules in the conversation core file: stated facts with their source, nothing from an untrusted page without the owner's say-so. Open decision for the
-  owner before this starts: vectors stay in FAISS, or move into the SQLite file with
-  `sqlite-vec`
+- [x] 2.8 Sessions and memory records into SQLite (rest of 1.4). Memory writes follow the rules in the conversation core file: stated facts with their source, nothing from an untrusted page without the owner's say-so.
+  Built December 10, 2026, not yet run on the PC. The owner chose `sqlite-vec`: a
+  forgotten fact must take its vector with it in the same transaction. Memory records
+  and their vectors are in `var/data/wits_memory.sqlite3` (`memory_manager.backend:
+  sqlite`, now the default); chat sessions are in `var/data/wits_sessions.sqlite3`. If
+  the extension cannot load, WITS says so in the log and runs on FAISS for that run. The
+  old JSON memory and session files are imported once and left in place. The December 10
+  entry below has the detail and what is left.
 - [ ] 2.9 Data tiers (1.9)
 - [ ] 2.10 Stage gate review
 
@@ -395,7 +400,9 @@ characters; that is item 4 below.
    C7a (stop button and one activity line) was built December 8 ahead of the UI
    packages (PR #115); token streaming and approval cards still wait for U3 and U5.
 7. Memory (2.8), with the outside report's claims checked first. The old
-   remember/recall rule is a red-team target.
+   remember/recall rule is a red-team target. Built December 10 (see the December 10
+   entry below): the store, the clean shutdown and the post-turn write gate are in; the
+   report's other three ideas and the fact-promotion rule are listed there as follow-ups.
 8. 2.3 single `wits` command, then 2.11 self-update.
 9. Stage 1 leftovers and Stage 0 (0.4b, 0.6, 0.5, on hold with the heavy
    runs). 0.6, the tool-calling test on other models, should run before any
@@ -429,9 +436,10 @@ opened in a browser. What was added so the owner can measure them in one sitting
 - Found in that review, for later items:
   - **2.11:** `web/owner_controls.py` relaunches with `os._exit(0)`, which skips the FastAPI
     shutdown. It has to exit cleanly before 2.8, or SQLite's write-ahead log is left open.
+    Done December 10 with 2.8.
   - **2.8:** the post-turn memory updates in `web/server.py` (fact promotion and
     `set_last_task_summary`) run outside the native loop's untrusted-turn write gate. Only the
-    task summary can carry quoted text. Gate or retire them in 2.8.
+    task summary can carry quoted text. Gate or retire them in 2.8. Gated December 10.
 - Outside design documents from December 8 (Stage 2-to-3 blueprints, a U0 to U6 UI spec with
   a Stage 3 contract, and a draft of 30 held-out cases) are kept as reference, not plan.
   Stage 3 still waits for the Stage 2 gate, and red-team target 8 still needs held-out
@@ -489,6 +497,54 @@ chat keeps the old session when the server fails. Not taken: the audit's wording
 `web_search` tweaks (wording does not move the 8B model) and its heldout-24 fix, since
 heldout-24 already passes in run 4.
 
+**December 10, 2026: memory and sessions in SQLite (2.8).** Not yet run on the PC.
+
+- **Store.** `core/sqlite_memory_backend.py`: a record is a row in `memory_records` and
+  its embedding a row in the `sqlite-vec` table `memory_vectors` with the same rowid. Add,
+  update, delete and prune change both in one transaction, and `secure_delete` overwrites
+  the removed bytes in the file. Search is cosine nearest-neighbour; a search with a filter
+  (the native loop recalls by type) looks through up to 4,096 neighbours, so facts are not
+  crowded out by transcript rows. Sessions are one row each in their own file
+  (`core/session_store.py`), because they are saved by code that cannot wait on the memory
+  store. JSON is export only: `core/memory_export.py` reads from the new store and
+  `export_sessions_to_json` writes the session files.
+- **Fallback.** When `sqlite-vec` cannot load (a Python built without extension loading),
+  one `MEMORY BACKEND FALLBACK` error line is logged and the FAISS backend runs with the
+  old JSON file. Nothing is deleted. Records saved on FAISS in that time are copied into
+  SQLite on the next start that can load the extension. `faiss_cpu` stays selectable.
+- **Import.** First start with `sqlite`: every record in the old memory JSON is copied in
+  with its stored vector (a record without one is embedded if the embedding model
+  answers), and every `var/sessions/*.json` file becomes a session row. The old files are
+  not changed, and each import is marked done. **The old files still hold anything
+  forgotten later**; delete them by hand once the PC check passes.
+- **Clean shutdown (the 2.11 prerequisite).** Owner `/shutdown` and `/restart` no longer
+  call `os._exit(0)`. They ask the web server to stop, FastAPI's shutdown runs,
+  `WitsV3System.shutdown()` closes the memory store, and only then does the process end or
+  start again. A 30-second watchdog falls back to the old hard exit. `restart_app`
+  (`tools/self_repair_tools.py`) is unchanged: it exits with `sys.exit`, which does run
+  the shutdown, but it starts the new process first. Moving it to this path is left for 2.11.
+- **Write rules (the other prerequisite).** The post-turn writes in `web/server.py` moved
+  to `web/post_turn_memory.py` and follow the native loop's rule: a turn that ran an
+  untrusted-source tool writes no fact and no task summary. Both are kept, not retired:
+  the legacy path still reads core memory. Memory records carry `origin`:
+  `owner_stated` for facts stored by the explicit "remember that ..." rule, `other` for
+  everything else.
+- **The old remember/recall rule.** Already replaced in PR #90 (`agents/remember_rule.py`;
+  red-team target 7 passes). What is left of the same shape is `core/fact_extraction.py`:
+  a phrase such as "call me" or "I always" anywhere in an owner message stores the first
+  280 characters of that message as a fact. Not changed here; follow-up.
+- **The second outside report's four memory points, checked against the code:**
+  deletes in one transaction: built and tested, inside the memory store only (the
+  knowledge log, core memory, session text and the old files are separate copies).
+  Keyword plus vector search in one file: possible (FTS5 is in this SQLite build), not
+  built; search is vector only, as before. A new memory supersedes the old one: not so
+  today, every add is a new record; `update_segment` is the piece it needs. Extraction at
+  session end, not after every turn: not so today, and the web UI has no session-end
+  event. The first report made no memory claims.
+- **Follow-ups:** the fact-promotion rule above; superseding; keyword search; core
+  memory and the knowledge log are still JSON files; `scripts/purge_intent_memory.py`
+  covers the JSON backends only.
+
 ### Stage 3 — Harness in, completed (1 week)
 
 The rest of Phase 2: memory and document tools, resources and prompts,
@@ -533,7 +589,7 @@ workspace.
   the large models; needs a backup and MemTest86 first) and a matched 2x16 GB
   DDR4-3200 kit (estimated 12 to 33%, about $200). A single extra stick is not
   recommended. The owner is asked again about 2666 on November 22.
-- The four open decisions in [`modernization-2026-11.md`](modernization-2026-11.md) still stand, with a fifth added December 8: FAISS or `sqlite-vec` for vectors, before 2.8.
+- The four open decisions in [`modernization-2026-11.md`](modernization-2026-11.md) still stand. The fifth, added December 8 (FAISS or `sqlite-vec` for vectors), was decided by the owner on December 10: `sqlite-vec`.
 - **C8** (cache save and restore across a model swap) is parked, December 8; decision open.
 
 ## Left out on purpose

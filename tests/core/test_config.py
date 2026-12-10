@@ -52,7 +52,7 @@ def test_load_default_config():
     assert config.agents.max_iterations == 15
 
     assert isinstance(config.memory_manager, MemoryManagerSettings)
-    assert config.memory_manager.backend == "basic"
+    assert config.memory_manager.backend == "sqlite"
     assert config.memory_manager.memory_file_path == "var/data/wits_memory.json"
     assert config.memory_manager.faiss_index_path == "var/data/wits_faiss_index.bin"
     assert config.memory_manager.neural_web_path == "var/data/neural_web.json"
@@ -93,7 +93,7 @@ def test_load_from_existing_config_yaml():
     assert config.ollama_settings.url is not None
 
     assert isinstance(config.memory_manager, MemoryManagerSettings)
-    assert config.memory_manager.backend == "faiss_cpu"
+    assert config.memory_manager.backend == "sqlite"
     assert isinstance(config.memory_manager.neural_web_settings, NeuralWebSettings)
 
 

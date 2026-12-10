@@ -118,7 +118,13 @@ llm_interface:
   timeout_seconds: 120
 logging_level: INFO
 memory_manager:
-  backend: faiss_cpu
+  # sqlite: memory records and their vectors (sqlite-vec) in one file, sqlite_path;
+  # chat sessions in sessions_sqlite_path. If the extension cannot load, WITS logs it
+  # and uses faiss_cpu for that run. faiss_cpu and basic are still selectable and keep
+  # using memory_file_path and var/sessions/*.json.
+  backend: sqlite
+  sqlite_path: var/data/wits_memory.sqlite3
+  sessions_sqlite_path: var/data/wits_sessions.sqlite3
   tiered_enabled: true
   core_max_tokens: 2048
   faiss_index_path: var/data/wits_faiss_index.bin

@@ -11,7 +11,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from agents.base_agent import BaseAgent
-from agents.remember_rule import extract_remember_fact
+from agents.remember_rule import extract_remember_fact, remember_metadata
 from agents.turn_context import TurnContext, current_turn, request_turn, run_in_turn, turn_for
 from agents.wcca_intent_mixin import WCCAIntentMixin
 from agents.wcca_routing_mixin import OrchestratorRoutingMixin
@@ -203,7 +203,7 @@ class WitsControlCenterAgent(OrchestratorRoutingMixin, WCCAIntentMixin, BaseAgen
                 content=remember_fact,
                 segment_type="USER_FACT",
                 importance=1.0,
-                metadata={"source": "user", "session_id": session_id, "remember": True},
+                metadata=remember_metadata(session_id),
             )
             yield self.stream_result("I've stored that in my memory for future conversations.")
             self.logger.info(

@@ -14,7 +14,7 @@ A local-first LLM orchestration system. Talk to it in a browser (or the CLI); it
 
 | Area | State |
 |------|--------|
-| Test suite | **3002 passed, 3 skipped** in a local run on 2026-12-10 — `pytest tests/ -q --no-cov` |
+| Test suite | **3071 passed, 3 skipped** in a local run on 2026-12-10 — `pytest tests/ -q --no-cov` |
 | Release branch | **`main`** |
 | Models (default) | `qwen3:8b` (general + routing), `qwen2.5-coder:7b` (coding), `nomic-embed-text` (embeddings) |
 | GPU target | Configured models fit in ~8 GB VRAM when fully on-GPU |
@@ -228,13 +228,37 @@ Main file: `config.yaml` (schema/defaults in `core/config.py`).
 | `ollama_settings.default_model` | `qwen3:8b` | General / orchestration |
 | `ollama_settings.coding_agent_model` | `qwen2.5-coder:7b` | Coding agent |
 | `ollama_settings.embedding_model` | `nomic-embed-text` | Embeddings (768-dim) |
-| `memory_manager.backend` | `faiss_cpu` | `basic`, `faiss_cpu`, `faiss_gpu`, or `neural` (research-only tools) |
+| `memory_manager.backend` | `sqlite` | `sqlite`, `faiss_cpu`, `faiss_gpu`, `basic`, or `neural` (research-only tools). See "Memory store" below |
+| `memory_manager.sqlite_path` | `var/data/wits_memory.sqlite3` | Memory records and their vectors (`sqlite` backend) |
+| `memory_manager.sessions_sqlite_path` | `var/data/wits_sessions.sqlite3` | Chat sessions (`sqlite` backend) |
 | `memory_manager.vector_dim` | `768` | Must match embedding model |
 | `model_routing.enabled` | `false` (toggle in `/settings`) | Size models by query complexity when enabled |
 | `tool_system.mcp_connect_on_startup` | `false` | Skip slow MCP boot unless you want it |
 | `self_repair.enabled` | `true` | Diagnose / apply verified fixes |
 | `self_repair.daily_schedule_enabled` | `true` | In-process daily scan |
 | `self_repair.restart_after_fix` | `false` | Restart after a verified fix |
+
+### Memory store
+
+With `memory_manager.backend: sqlite` (the default since December 10, 2026) memory records
+and their embeddings live in one SQLite file, `var/data/wits_memory.sqlite3`. The vectors
+are in a [`sqlite-vec`](https://github.com/asg017/sqlite-vec) table keyed to the record, so
+forgetting a record deletes its vector in the same transaction. Chat sessions are in
+`var/data/wits_sessions.sqlite3`. JSON is an export format only (`core/memory_export.py`,
+`export_sessions_to_json` in `core/session_store.py`).
+
+- **First start:** the old `var/data/wits_memory.json` and `var/sessions/*.json` are
+  imported once; the log line gives the counts. The old files are left untouched. They
+  still hold anything you forget later, so delete them yourself once you are happy with
+  the new store.
+- **If `sqlite-vec` cannot load** (some Python builds have no SQLite extension loading),
+  the log shows one `MEMORY BACKEND FALLBACK` error and WITS runs on `faiss_cpu` with the
+  old JSON file for that run. Nothing is deleted, and records saved in that time are
+  copied into SQLite when the extension loads again.
+- **`faiss_cpu` and `basic`** are still selectable and work as before (JSON memory file,
+  JSON session files).
+- **Shutdown:** `/shutdown`, `/restart` and Ctrl-C close the store before the process
+  ends, so only the `.sqlite3` files remain (no `-wal` or `-shm` beside them).
 
 ---
 
