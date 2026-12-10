@@ -525,6 +525,20 @@ class MemoryManager:
         """Delete all segments matching filter_dict. Returns number removed."""
         return await self.backend.delete_segments(filter_dict)
 
+    async def update_memory(self, segment: MemorySegment) -> bool:
+        """Replace a stored record by id (backends that support it; else NotImplementedError)."""
+        update = getattr(self.backend, "update_segment", None)
+        if update is None:
+            raise NotImplementedError(f"{type(self.backend).__name__} cannot update a record")
+        return await update(segment)
+
+    async def close(self) -> None:
+        """Flush pending writes and close the backend's store, if it holds one open."""
+        await self.flush()
+        close = getattr(self.backend, "close", None)
+        if close is not None:
+            await close()
+
     # Additional convenience method used by agents
     async def add_segment(self, segment: MemorySegment, *, persist: bool = True) -> str:
         """Direct method to add a memory segment"""

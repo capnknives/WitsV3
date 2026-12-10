@@ -13,6 +13,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import Request
@@ -80,20 +82,105 @@ def owner_auth_detail(request: Request) -> str | None:
     return None
 
 
-def _relaunch_then_exit() -> None:
-    """Relaunch the same entry script, then exit this process."""
-    script_path = sys.argv[0]
-    cmd = [sys.executable, script_path]
+# Reason: set by run_web.py to the function that asks the web server to stop. The owner
+# controls used to end the process with os._exit(0), which skipped the app's shutdown and
+# so never closed the SQLite memory store (its write-ahead log stayed open). With a handler
+# registered, an owner shutdown or restart goes through the same clean stop as Ctrl-C.
+_exit_handler: Callable[[str], None] | None = None
+_watchdog: threading.Timer | None = None
+_relaunched = False
+
+# Reason: a clean stop waits for open requests, the app's shutdown and the stores closing.
+# If that has not finished after this long, the old hard exit runs so the owner is never
+# left with a process that will not stop.
+CLEAN_EXIT_TIMEOUT_SECONDS = 30.0
+
+
+def register_exit_handler(handler: Callable[[str], None] | None) -> None:
+    """Register (or clear, with None) the clean-stop function for owner shutdown/restart.
+
+    Args:
+        handler: Called with ``"shutdown"`` or ``"restart"`` on the event loop. It must only
+            ask the server to stop; the caller of ``server.serve()`` then closes the system
+            and, for a restart, calls ``relaunch()``.
+    """
+    global _exit_handler, _relaunched
+    _exit_handler = handler
+    if handler is not None:
+        _relaunched = False
+        # Reason: clearing the handler after a clean stop leaves the watchdog armed, so a
+        # stray thread that keeps the finished process alive is still ended on time.
+        _cancel_watchdog()
+
+
+def relaunch_command() -> list[str]:
+    """The command that starts this entry script again, with one ``--restart`` flag."""
+    cmd = [sys.executable, sys.argv[0]]
     cmd += [a for a in sys.argv[1:] if a != "--restart"]
     cmd.append("--restart")
+    return cmd
+
+
+def relaunch() -> None:
+    """Start the same entry script again as a new process (at most once)."""
+    global _relaunched
+    if _relaunched:
+        return
+    _relaunched = True
+    cmd = relaunch_command()
     logger.warning("Owner-triggered restart: %s", " ".join(cmd))
     subprocess.Popen(cmd, cwd=os.getcwd())
+
+
+def _cancel_watchdog() -> None:
+    global _watchdog
+    if _watchdog is not None:
+        _watchdog.cancel()
+        _watchdog = None
+
+
+def _hard_exit(action: str) -> None:
+    """Last resort: end the process at once, without the app's shutdown."""
+    if action == "restart":
+        relaunch()
+    logger.warning("Owner-triggered %s: exiting the web process without a clean stop", action)
     os._exit(0)
 
 
-def _hard_exit() -> None:
-    logger.warning("Owner-triggered shutdown — exiting web process")
-    os._exit(0)
+def _watchdog_expired(action: str) -> None:
+    logger.error(
+        "Clean %s did not finish in %.0fs; forcing the process to exit",
+        action,
+        CLEAN_EXIT_TIMEOUT_SECONDS,
+    )
+    _hard_exit(action)
+
+
+def _arm_watchdog(action: str) -> None:
+    global _watchdog
+    _cancel_watchdog()
+    _watchdog = threading.Timer(CLEAN_EXIT_TIMEOUT_SECONDS, _watchdog_expired, args=(action,))
+    # Reason: a daemon thread never keeps the process alive once the clean stop finishes.
+    _watchdog.daemon = True
+    _watchdog.start()
+
+
+def request_exit(action: str) -> None:
+    """Stop the web process for ``action``: cleanly when a handler is registered."""
+    handler = _exit_handler
+    if handler is None:
+        # Reason: no handler means the app is not being served by run_web.py, so there is
+        # no known shutdown to run; keep the old behaviour there.
+        _hard_exit(action)
+        return
+    logger.warning("Owner-triggered %s: stopping the web server cleanly", action)
+    _arm_watchdog(action)
+    try:
+        handler(action)
+    except Exception:
+        logger.exception("Clean %s could not start", action)
+        _cancel_watchdog()
+        _hard_exit(action)
 
 
 def schedule_owner_action(action: str, delay_seconds: float = 1.0) -> dict[str, Any]:
@@ -104,10 +191,10 @@ def schedule_owner_action(action: str, delay_seconds: float = 1.0) -> dict[str, 
     delay = max(0.3, min(float(delay_seconds), 10.0))
     loop = asyncio.get_running_loop()
     if action == "restart":
-        loop.call_later(delay, _relaunch_then_exit)
+        loop.call_later(delay, request_exit, "restart")
         message = f"Restarting WITS in {delay:.0f}s. The web UI will come back up on the same port."
     else:
-        loop.call_later(delay, _hard_exit)
+        loop.call_later(delay, request_exit, "shutdown")
         message = (
             f"Shutting down WITS in {delay:.0f}s. "
             "Port 8000 will be free afterward — start again with start_web_ui.bat when ready."

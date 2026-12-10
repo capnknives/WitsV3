@@ -10,7 +10,9 @@ Mutable runtime files live under **`var/`** (see `core/runtime_paths.py`). This 
 
 ## Gitignored at runtime
 
-- `wits_memory.json` — Personal conversation memory
+- `wits_memory.sqlite3` — Memory records and their vectors (`memory_manager.backend: sqlite`, the default)
+- `wits_sessions.sqlite3` — Chat sessions (same setting)
+- `wits_memory.json` — Memory for the `faiss_cpu` and `basic` backends; imported once into SQLite, then left in place
 - `neural_web.json` — Neural web state
 - `guest_profiles.json`, `guest_user_profiles/`, `guest_audit/`
 - `*_backup.json`, `faiss_index.*`, smoke reports

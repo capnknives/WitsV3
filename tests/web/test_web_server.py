@@ -209,10 +209,10 @@ def test_session_persisted_to_disk(client_noauth, tmp_path, monkeypatch):
     events = _parse_sse(chat_res.text)
     session_id = events[0][1]["session_id"]
 
-    from core.session_store import load_persisted_sessions_into
+    from core.session_store import restore_sessions
 
     reloaded: dict = {}
-    count = load_persisted_sessions_into(reloaded, "var")
+    count = restore_sessions(reloaded, system.config)
     assert count >= 1
     assert session_id in reloaded
     assert any("persist this turn" in m.content for m in reloaded[session_id].messages)

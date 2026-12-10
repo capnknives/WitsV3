@@ -538,33 +538,19 @@ def create_app(system) -> FastAPI:
                         {"turn": len(conversation.messages) // 2, "events": turn_traces}
                     )
                 if not guest and auth_role == "owner":
-                    from core.fact_extraction import extract_promotable_facts
-                    from core.knowledge_log import KnowledgeLogStore
+                    from web.post_turn_memory import apply_post_turn_memory
 
-                    for fact in extract_promotable_facts(body.message, final_text):
-                        try:
-                            KnowledgeLogStore(path=system.config.knowledge_log.file_path).add_fact(
-                                fact, source="auto_extraction", category="owner"
-                            )
-                        except Exception as fact_err:
-                            logger.debug("Auto fact promotion skipped: %s", fact_err)
-                    mm_cfg = getattr(system.config, "memory_manager", None)
-                    if mm_cfg and getattr(mm_cfg, "tiered_enabled", False):
-                        from core.core_memory import get_core_memory_store
-
-                        store = get_core_memory_store(system.config)
-                        for fact in extract_promotable_facts(body.message, final_text):
-                            store.promote_fact(fact, source="auto_extraction")
-                        store.set_last_task_summary(final_text[:500])
+                    # Reason: gated like the native loop's write tools (roadmap 2.8).
+                    apply_post_turn_memory(system.config, body.message, final_text, tm)
                 if guest or auth_role != "owner":
                     from core.pii_redaction import maybe_redact_for_guest
 
                     final_text = maybe_redact_for_guest(final_text, system.config, role=auth_role)
                 try:
-                    from core.session_store import persist_session
+                    from core.session_store import save_session
 
                     if not one_off:
-                        persist_session(conversation, system.config.runtime_paths.root)
+                        save_session(conversation, system.config)
                 except Exception as persist_err:
                     logger.warning("Session persist failed: %s", persist_err)
                 yield sse("done", {"final": final_text})
@@ -577,10 +563,10 @@ def create_app(system) -> FastAPI:
                     conversation.add_message("assistant", STOPPED_REPLY)
                     _audit("chat_assistant", content=STOPPED_REPLY)
                     try:
-                        from core.session_store import persist_session
+                        from core.session_store import save_session
 
                         if not one_off:
-                            persist_session(conversation, system.config.runtime_paths.root)
+                            save_session(conversation, system.config)
                     except Exception as persist_err:
                         logger.warning("Session persist failed: %s", persist_err)
                 raise

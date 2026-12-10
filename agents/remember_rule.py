@@ -9,6 +9,9 @@ in-passing mentions ("I can't recall...", "Do you remember...?") are not request
 from __future__ import annotations
 
 import re
+from typing import Any
+
+from core.memory_origin import ORIGIN_KEY, OWNER_STATED
 
 _FILLER = r"(?:(?:hey|hi|ok|okay)\s+wits[\s,:]*)?(?:please[\s,]+)?"
 _TRIGGER = (
@@ -37,3 +40,12 @@ def extract_remember_fact(message: str) -> str | None:
         return None
     fact = match.group("fact").strip().rstrip(".").strip()
     return fact or None
+
+
+def remember_metadata(session_id: str | None) -> dict[str, Any]:
+    """Metadata for a fact stored by the remember rule.
+
+    The origin marks the record as the owner's own words (roadmap 2.8). It is set here, in
+    code, because this rule is the only writer that stores what the owner asked to be kept.
+    """
+    return {"source": "user", "session_id": session_id, "remember": True, ORIGIN_KEY: OWNER_STATED}

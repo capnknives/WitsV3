@@ -9,7 +9,7 @@ scenarios:
     tier: operator
     requires_live: false
     check: memory_backend
-    expect: faiss_cpu
+    expect: sqlite
 
   - id: op-memory-init
     tier: operator

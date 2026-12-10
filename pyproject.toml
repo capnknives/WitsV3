@@ -69,6 +69,7 @@ module = [
     "pytest.*",
     "pytest_asyncio.*",
     "numpy.*",
+    "sqlite_vec.*",
 ]
 ignore_missing_imports = true
 
