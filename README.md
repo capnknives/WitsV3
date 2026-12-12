@@ -14,7 +14,7 @@ A local-first LLM orchestration system. Talk to it in a browser (or the CLI); it
 
 | Area | State |
 |------|--------|
-| Test suite | **3071 passed, 3 skipped** in a local run on 2026-12-10 — `pytest tests/ -q --no-cov` |
+| Test suite | **3093 passed, 3 skipped** in a local run on 2026-12-12 — `pytest tests/ -q --no-cov` |
 | Release branch | **`main`** |
 | Models (default) | `qwen3:8b` (general + routing), `qwen2.5-coder:7b` (coding), `nomic-embed-text` (embeddings) |
 | GPU target | Configured models fit in ~8 GB VRAM when fully on-GPU |
@@ -112,6 +112,18 @@ Optional:
 # Or double-click start_web_ui.bat on Windows
 ```
 
+Or use the one `wits` command (since December 11, 2026). Install it once, in the venv, from the project folder:
+
+```bash
+.venv\Scripts\pip install -e .               # once; adds wits.exe to .venv\Scripts
+wits web                                     # same as run_web.py (options pass through: wits web --front-door native)
+wits cli                                     # same as run.py
+wits test                                    # same as run.py --test
+wits background                              # same as run_background_agent.py
+```
+
+`wits` works from any folder while the venv is active (or as `.venv\Scripts\wits`); `python -m core.cli web` does the same from the project folder without the install. The `run*.py` scripts and `start_web_ui.bat` still work and are what a restart uses. There is no `wits mcp`: the WITS MCP server is part of the web app (`/mcp`), so `wits web` starts it.
+
 Open `http://localhost:8000`, enter `WITSV3_WEB_TOKEN`, chat.
 
 Phone (same Wi-Fi): open the LAN URL printed at startup → browser menu → **Add to Home screen** (PWA). Away from home: [Tailscale](https://tailscale.com) on PC and phone. One-time Windows firewall (Admin PowerShell):
@@ -135,8 +147,8 @@ Guests get chat-only UI, a filtered tool allowlist (no file write / self-repair 
 Other entry points:
 
 ```bash
-python run.py              # CLI
-python run.py --test       # Non-interactive self-check (init + LLM + tools + memory + agents)
+python run.py              # CLI (or: wits cli)
+python run.py --test       # Non-interactive self-check (init + LLM + tools + memory + agents) (or: wits test)
 pytest tests/ -q --no-cov  # Full test suite
 ```
 
@@ -297,8 +309,9 @@ WitsV3/
 ├── var/              # Runtime data (memory, documents, exports, logs, workspace, cache)
 ├── docs/             # Architecture, roadmap, historical notes
 ├── config.yaml       # Main config
-├── run_web.py        # Web entry
-├── run.py            # CLI + --test + daily self-repair schedule
+├── core/cli.py       # The `wits` command (web, cli, test, background)
+├── run_web.py        # Web entry (wits web)
+├── run.py            # CLI + --test + daily self-repair schedule (wits cli, wits test)
 └── .env.example      # Secrets template
 ```
 

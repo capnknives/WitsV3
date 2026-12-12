@@ -29,7 +29,9 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=requirements,
-    # No console script yet: the `wits` command is roadmap item 2.3.
+    # Reason: `wits` (roadmap item 2.3) needs an editable install (`pip install -e .`):
+    # core/cli.py calls run.py and run_web.py in the project folder, which are not packaged.
+    entry_points={"console_scripts": ["wits=core.cli:main"]},
     include_package_data=True,
     package_data={
         "witsv3": ["config/*.yaml"],

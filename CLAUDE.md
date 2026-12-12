@@ -32,6 +32,13 @@ python scripts/setup_local_data.py
 python run.py                                    # CLI
 python run.py --test                             # Non-interactive self-check (init + LLM + tools + memory + agents)
 
+# Same entry points through the one `wits` command (core/cli.py; needs `pip install -e .` once)
+wits web                                         # = run_web.py; options pass through (wits web --front-door native)
+wits cli                                         # = run.py
+wits test                                        # = run.py --test
+wits background                                  # = run_background_agent.py
+python -m core.cli web                           # same, from the project folder, without the install
+
 # Tests
 pytest tests/ -q --no-cov                        # Full suite, fast (no coverage)
 pytest tests/ -v                                 # Full suite with coverage (matches CI)
@@ -45,6 +52,8 @@ ruff check agents core tools web tests           # Full lint, matches CI
 black --check agents core tools web tests        # Matches CI
 make format                                      # black + isort, writes changes
 ```
+
+`wits` calls the `main` of the `run*.py` scripts; it does not replace them (the PC's `.bat`/`.ps1` files and the restart paths still start the scripts). A new subcommand is one entry in `COMMANDS` in `core/cli.py`. There is no `wits mcp`: the MCP server is mounted in the web app at `/mcp`.
 
 Markers available: `slow`, `integration`, `unit`, `requires_ollama`, `requires_supabase`. Many features genuinely need a running Ollama instance to exercise end-to-end — unit tests should mock it (`requires_ollama` marks the exception).
 
