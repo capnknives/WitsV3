@@ -153,8 +153,8 @@ class WitsV3System:
             logger.info(f"Memory manager initialized with {self.config.memory_manager.backend} backend")
               # Initialize neural web if using neural backend
             if self.config.memory_manager.backend == "neural":
-                from core.neural_web_core import NeuralWeb
-                from core.neural_memory_backend import NeuralMemoryBackend
+                from research.neural_web_core import NeuralWeb
+                from research.neural_memory_backend import NeuralMemoryBackend
                 # Neural web is initialized within the NeuralMemoryBackend
                 if isinstance(self.memory_manager.backend, NeuralMemoryBackend):
                     self.neural_web = self.memory_manager.backend.neural_web
@@ -217,7 +217,7 @@ class WitsV3System:
 
             # Initialize orchestrator with neural capabilities if available
             if self.neural_web and self.config.memory_manager.backend == "neural":
-                from agents.neural_orchestrator_agent import NeuralOrchestratorAgent
+                from research.neural_orchestrator_agent import NeuralOrchestratorAgent
                 self.orchestrator = NeuralOrchestratorAgent(
                     agent_name="NeuralOrchestrator",
                     config=self.config,

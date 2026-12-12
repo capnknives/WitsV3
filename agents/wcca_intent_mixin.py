@@ -24,6 +24,20 @@ Respond ONLY with valid JSON."""
 class WCCAIntentMixin:
     """LLM-driven and heuristic intent analysis for the control center."""
 
+    def _ensure_meta_reasoning(self) -> Any:
+        """Build the research meta-reasoning engine on first use; None when it cannot load."""
+        if getattr(self, "meta_reasoning", None) is None:
+            try:
+                # Reason: imported here, behind routing.enable_meta_reasoning_intent, so a
+                # default start never loads the research/ package.
+                from research.concrete_meta_reasoning import WitsV3MetaReasoningEngine
+
+                self.meta_reasoning = WitsV3MetaReasoningEngine(self.config)
+            except Exception as e:
+                self.logger.warning(f"Meta-reasoning not available: {e}")
+                self.meta_reasoning = None
+        return self.meta_reasoning
+
     async def _analyze_user_intent(
         self,
         user_input: str,
@@ -49,7 +63,7 @@ class WCCAIntentMixin:
         if (
             self.config.routing.enable_meta_reasoning_intent
             and self.has_enhanced_capabilities
-            and self.meta_reasoning
+            and self._ensure_meta_reasoning()
             and len(user_input.split()) > 8
         ):
             try:

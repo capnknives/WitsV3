@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import traceback
 
 try:
-    import core.neural_memory_backend as nmb
+    import research.neural_memory_backend as nmb
 
     print(f"Module imported: {nmb}")
     print(f"Module dir: {dir(nmb)}")

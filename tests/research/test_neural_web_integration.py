@@ -9,10 +9,10 @@ from datetime import timedelta
 import pytest
 
 from core.config import WitsV3Config
-from core.knowledge_graph import KnowledgeGraph
 from core.llm_interface import BaseLLMInterface
-from core.neural_web_core import ConceptNode, NeuralWeb
-from core.working_memory import WorkingMemory
+from research.knowledge_graph import KnowledgeGraph
+from research.neural_web_core import ConceptNode, NeuralWeb
+from research.working_memory import WorkingMemory
 
 
 class MockLLMInterface(BaseLLMInterface):

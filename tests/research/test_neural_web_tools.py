@@ -16,11 +16,11 @@ import pytest
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface, LLMResponse
 from core.memory_manager import MemoryManager
-from core.neural_memory_backend import NeuralMemoryBackend
 from core.tool_registry import ToolRegistry
+from research.neural_memory_backend import NeuralMemoryBackend
+from research.tools.neural_web_nlp import NeuralWebNLPTool
+from research.tools.neural_web_visualization import NeuralWebVisualizationTool
 from tools.enhanced_reasoning import EnhancedReasoningTool
-from tools.neural_web_nlp import NeuralWebNLPTool
-from tools.neural_web_visualization import NeuralWebVisualizationTool
 
 
 class DummyLLM(BaseLLMInterface):

@@ -16,10 +16,9 @@ from typing import Any
 import networkx as nx
 import numpy as np
 
+from core.config import WitsV3Config
+from core.llm_interface import BaseLLMInterface
 from core.runtime_paths import data_dir
-
-from .config import WitsV3Config
-from .llm_interface import BaseLLMInterface
 
 logger = logging.getLogger(__name__)
 

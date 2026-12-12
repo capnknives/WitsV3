@@ -7,10 +7,10 @@ import pytest
 
 from agents.book_writing_agent import BookWritingAgent
 from agents.llm_driven_orchestrator import LLMDrivenOrchestrator
-from agents.neural_orchestrator_agent import NeuralOrchestratorAgent
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface
 from core.schemas import StreamData
+from research.neural_orchestrator_agent import NeuralOrchestratorAgent
 
 
 class MinimalLLM(BaseLLMInterface):

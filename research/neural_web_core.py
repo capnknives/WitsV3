@@ -1,4 +1,4 @@
-# core/neural_web.py
+# research/neural_web_core.py
 """
 Neural Web implementation for WitsV3
 Creates a graph-based knowledge network with emergent behavior

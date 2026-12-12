@@ -6,13 +6,13 @@ Test the neural web loading to ensure the null ID fix is working
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import asyncio
 import json
 from pathlib import Path
 
-from core.neural_web_core import NeuralWeb
+from research.neural_web_core import NeuralWeb
 
 
 async def test_neural_web():
