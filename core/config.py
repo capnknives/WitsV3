@@ -8,6 +8,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, Field
 
+from .provider_settings import ProviderSettings
+
 try:
     from dotenv import load_dotenv
 
@@ -506,6 +508,11 @@ class ConversationSettings(BaseModel):
     max_schema_retries: int = Field(
         default=1, ge=0, description="Retries per tool after a schema failure"
     )
+    provider: str | None = Field(
+        default=None,
+        description="Name of an entry under providers: that serves the native loop instead "
+        "of Ollama. Unset (the default) keeps every call on Ollama.",
+    )
     tools: ToolTierSettings = Field(default_factory=ToolTierSettings)
     long_writing: LongWritingSettings = Field(default_factory=LongWritingSettings)
     think_escalation: ThinkEscalationSettings = Field(default_factory=ThinkEscalationSettings)
@@ -803,6 +810,8 @@ class WitsV3Config(BaseModel):
     self_update: SelfUpdateSettings = Field(default_factory=SelfUpdateSettings)
     knowledge_log: KnowledgeLogSettings = Field(default_factory=KnowledgeLogSettings)
     orchestrator: OrchestratorSettings = Field(default_factory=OrchestratorSettings)
+    # Named chat providers beside Ollama (plan 2.4); empty means Ollama only.
+    providers: dict[str, ProviderSettings] = Field(default_factory=dict)
 
     class Config:
         validate_assignment = True
