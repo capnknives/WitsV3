@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 _NS_PER_MS = 1_000_000.0
 _current: ContextVar[TurnMetrics | None] = ContextVar("turn_metrics_current", default=None)
 _cached_settings: Any = None
+# Reason: the self-update check (web/self_update_check.py) must never restart WITS during
+# a turn, and nothing else in the process knew whether one was running.
+_active_turn_ids: set[str] = set()
 
 
 @dataclass
@@ -88,7 +91,13 @@ def start_turn(
     )
     turn._t0 = time.perf_counter()
     _current.set(turn)
+    _active_turn_ids.add(turn.turn_id)
     return turn
+
+
+def active_turns() -> int:
+    """How many turns have started and not yet finished, in this process."""
+    return len(_active_turn_ids)
 
 
 def current_turn() -> TurnMetrics | None:
@@ -188,6 +197,7 @@ def _append(line: str, retention_days: int) -> None:
 
 async def finish_turn(turn: TurnMetrics, outcome: str) -> None:
     """Close the turn, append its line (if enabled) and clear the context var."""
+    _active_turn_ids.discard(getattr(turn, "turn_id", ""))
     try:
         turn.wall_ms = round(_elapsed_ms(turn), 3)
         turn.outcome = outcome

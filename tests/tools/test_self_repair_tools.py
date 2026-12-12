@@ -140,3 +140,31 @@ async def test_restart_app_tool_schedules_relaunch_without_executing_it():
 
         await asyncio.sleep(0.7)
     mock_relaunch.assert_called_once()
+
+
+def test_restart_app_uses_the_clean_restart_path_in_the_web_app(monkeypatch):
+    """With the web app serving, restart_app stops it cleanly and starts nothing itself."""
+    import tools.self_repair_tools as module
+    from web import owner_controls
+
+    asked, started = [], []
+    monkeypatch.setattr(owner_controls, "clean_exit_available", lambda: True)
+    monkeypatch.setattr(owner_controls, "request_exit", asked.append)
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **k: started.append(a))
+    monkeypatch.setattr(module.sys, "exit", lambda code=0: started.append("exit"))
+    module._relaunch("verified fix")
+    assert asked == ["restart"] and started == []
+
+
+def test_restart_app_keeps_the_old_path_in_the_terminal_chat(monkeypatch):
+    import tools.self_repair_tools as module
+    from web import owner_controls
+
+    asked, started = [], []
+    monkeypatch.setattr(owner_controls, "clean_exit_available", lambda: False)
+    monkeypatch.setattr(owner_controls, "request_exit", asked.append)
+    monkeypatch.setattr(module.subprocess, "Popen", lambda cmd, cwd=None: started.append(cmd))
+    monkeypatch.setattr(module.sys, "exit", lambda code=0: started.append("exit"))
+    monkeypatch.setattr(module.sys, "argv", ["run.py"])
+    module._relaunch("verified fix")
+    assert asked == [] and started[-1] == "exit" and started[0][-1] == "--restart"

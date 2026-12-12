@@ -32,7 +32,7 @@ from core.config import load_config
 from core.logging_config import apply_logging_level
 from core.guest_access import guest_access_enabled
 from run import WitsV3System
-from web import owner_controls
+from web import owner_controls, self_update_check
 from web.server import create_app
 
 logger = logging.getLogger("WitsV3.WebUI")
@@ -111,6 +111,10 @@ async def _wait_for_source_change() -> bool:
         return False
 
     async for changes in awatch(_PROJECT_ROOT, watch_filter=_reload_watch_filter):
+        # Reason: a self-update changes source files and then restarts through the clean
+        # path with a health check; an auto-reload in the middle would skip both.
+        if self_update_check.updating():
+            continue
         names = sorted({Path(p).name for _, p in changes})
         preview = ", ".join(names[:5]) + (" …" if len(names) > 5 else "")
         logger.info("Source change detected (%s); restarting web UI.", preview)
@@ -321,12 +325,18 @@ async def main(argv: list[str] | None = None) -> int:
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
         )
     )
+    update_task = self_update_check.start(config)  # None unless self_update.enabled
     restart_requested, owner_action = await serve_until_stopped(server, system, auto_reload)
+    if update_task is not None:
+        update_task.cancel()
 
     if restart_requested:
         _restart_process()  # replaces this process; does not return
     if owner_action == "restart":
-        owner_controls.relaunch()  # a new process; this one ends by returning
+        child = owner_controls.relaunch()  # a new process; this one ends by returning
+        # Reason: after a self-update this process waits for the new one to answer and
+        # goes back to the previous commit if it does not. Any other restart returns at once.
+        await self_update_check.supervise_restart(child, config)
     return 0
 
 

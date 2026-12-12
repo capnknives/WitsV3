@@ -36,29 +36,47 @@ class _TopicFilter(logging.Filter):
         return self._topic not in record.getMessage()
 
 
+async def _post(url: str, message: str) -> None:
+    """POST one line to ``url`` (which embeds the secret topic); failures are logged only."""
+    try:
+        async with httpx.AsyncClient(timeout=PUSH_TIMEOUT_SECONDS, transport=_transport) as client:
+            response = await client.post(
+                url,
+                content=message.encode("utf-8"),
+                headers={"Content-Type": "text/plain; charset=utf-8"},
+            )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        logger.warning("ntfy push failed: HTTP %s", exc.response.status_code)
+    except httpx.HTTPError as exc:
+        # Reason: log only the class; httpx messages and tracebacks can carry the URL.
+        logger.warning("ntfy push failed: %s", type(exc).__name__)
+
+
 def _build_listener(url: str):
     """Return a created-listener that POSTs to ``url`` (which embeds the secret topic)."""
 
     async def push(approval_id: str, client_name: str) -> None:
         # Reason: approval_id is deliberately unused; it must not leave the PC.
-        message = f"{client_name}: decision waiting"
-        try:
-            async with httpx.AsyncClient(
-                timeout=PUSH_TIMEOUT_SECONDS, transport=_transport
-            ) as client:
-                response = await client.post(
-                    url,
-                    content=message.encode("utf-8"),
-                    headers={"Content-Type": "text/plain; charset=utf-8"},
-                )
-            response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            logger.warning("ntfy push failed: HTTP %s", exc.response.status_code)
-        except httpx.HTTPError as exc:
-            # Reason: log only the class; httpx messages and tracebacks can carry the URL.
-            logger.warning("ntfy push failed: %s", type(exc).__name__)
+        await _post(url, f"{client_name}: decision waiting")
 
     return push
+
+
+async def send_owner_line(message: str) -> bool:
+    """Push one line to the owner's phone with the same ntfy settings (used by self-update).
+
+    Returns:
+        False, with nothing sent, unless ``workspace.push.provider`` is ``ntfy`` and the
+        topic is set.
+    """
+    push = load_config().workspace.push
+    topic = os.getenv(TOPIC_ENV, "").strip().strip("/")
+    if push.provider != "ntfy" or not topic:
+        return False
+    logging.getLogger("httpx").addFilter(_TopicFilter(topic))
+    await _post(f"{push.ntfy_url.rstrip('/')}/{topic}", message)
+    return True
 
 
 def register(app: FastAPI) -> None:

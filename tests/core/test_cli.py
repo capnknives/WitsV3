@@ -127,7 +127,7 @@ def test_missing_entry_script_is_reported(entry, monkeypatch, tmp_path, capsys):
     assert entry == []
 
 
-@pytest.mark.parametrize("argv", [[], ["nope"], ["mcp"], ["update"]])
+@pytest.mark.parametrize("argv", [[], ["nope"], ["mcp"]])
 def test_missing_or_unknown_command_exits_with_usage(entry, argv):
     with pytest.raises(SystemExit) as exc:
         cli.main(argv)

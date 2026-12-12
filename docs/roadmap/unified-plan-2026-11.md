@@ -256,7 +256,9 @@ the gate.
 - [ ] 2.2 Move research code into `research/` (1.2)
 - [x] 2.3 Single `wits` command (1.3). Built December 11, 2026 (see the December 11
   entry below); not yet run on the PC. `wits update` is left for 2.11
-- [ ] 2.11 Self-update and restart (**new**, owner request November 22). The
+- [x] 2.11 Self-update and restart (**new**, owner request November 22). Built
+  December 11, 2026 (see the December 11 entry below); off by default, not yet run on
+  the PC. The
   runtime folder follows `main` without a manual pull. `wits update` (part of
   2.3) and a scheduled check: fetch, fast-forward only, never with local
   changes in tracked files it would touch, install changed requirements,
@@ -404,7 +406,7 @@ characters; that is item 4 below.
    remember/recall rule is a red-team target. Built December 10 (see the December 10
    entry below): the store, the clean shutdown and the post-turn write gate are in; the
    report's other three ideas and the fact-promotion rule are listed there as follow-ups.
-8. 2.3 single `wits` command (built December 11), then 2.11 self-update.
+8. 2.3 single `wits` command (built December 11), then 2.11 self-update (built December 11, off by default).
 9. Stage 1 leftovers and Stage 0 (0.4b, 0.6, 0.5, on hold with the heavy
    runs). 0.6, the tool-calling test on other models, should run before any
    more prompt tuning.
@@ -566,6 +568,45 @@ heldout-24 already passes in run 4.
 - **For the PC, once:** `.venv\Scripts\pip install -e .` in the runtime folder. Until
   then `wits` is not found and everything else works as before.
 - **For 2.11:** `wits update` is one more entry in `COMMANDS` in `core/cli.py`.
+
+**December 11, 2026: self-update and restart (2.11).** Off by default. Not yet run on the PC.
+
+- **`wits update`.** `core/self_update.py`: `git fetch origin main`, then
+  `git merge --ff-only` to the fetched commit, then `pip install -r requirements.txt` with
+  the running interpreter only if that file changed. `--check` only reports. It refuses
+  when the folder is not on `main`, when the fetch fails, when the update is not a
+  fast-forward, and when a file the update would change has local edits or is untracked.
+  If the web app is running without auto-reload, it is asked to restart through
+  `POST /api/owner/restart` on `127.0.0.1` with the token from `WITSV3_WEB_TOKEN` (never
+  printed); with auto-reload on, the app restarts by itself; with no token, the owner is
+  told to restart it.
+- **Scheduled check.** `web/self_update_check.py`, started by `run_web.py` only when
+  `self_update.enabled` is true. Each round runs only when idle: no turn in progress (a
+  new counter in `core/turn_metrics.py`) and GPU use at or under `gpu_busy_percent` by
+  `nvidia-smi` (a GPU that cannot be read counts as busy). It also needs every tracked
+  file unedited, so a rollback is always possible. Auto-reload ignores the files an update
+  changes, so the restart is the clean one.
+- **Health check and rollback.** The commit to return to is written to
+  `var/self_update.json` before the restart. The old process stops the server and the
+  stores, starts the new process, and stays until `/api/status` answers (200, or the
+  app's own 401/403) or `health_timeout_seconds` pass. On a failure it stops the new
+  process, runs `git reset --hard` to exactly the recorded commit, installs the old
+  requirements again if they had changed, and starts WITS once more. That reset is the
+  only one in the code, and it refuses unless the folder is still on `main` at the updated
+  commit with no tracked edits. The old process does the check because a build that
+  cannot start cannot check itself.
+- **Phone push.** One line through the existing ntfy settings (`workspace.push.provider:
+  ntfy` and `WITSV3_NTFY_TOPIC`): `WITS updated to <commit>`, or the failure. With ntfy
+  not set up the line is only logged. No new service.
+- **`restart_app`** now uses the clean path in the web app: the server and the memory
+  store close first, and `run_web.py` starts the new process after that. In the terminal
+  chat (`run.py`), which has no clean-stop handler, it keeps the old order.
+- **Not covered:** a GPU job is judged by GPU use alone; a model pull or a document
+  ingest that is light on the GPU does not hold an update back. After a rollback there is
+  no second health check. `wits update` by hand does no health check and no rollback.
+- **For the PC:** nothing changes until `self_update: {enabled: true}` is put in
+  `config.local.yaml`. The runtime folder must be on `main` with `origin` reachable
+  without a password prompt.
 
 ### Stage 3 — Harness in, completed (1 week)
 
