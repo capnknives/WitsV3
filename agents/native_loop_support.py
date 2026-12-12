@@ -10,6 +10,7 @@ import logging
 from typing import Any
 
 from agents.native_reply_cap import EmptyCappedReply
+from core.data_tiers import PrivateDataRefused
 from core.llm_interface import LLMMessage
 from core.prompt_prefix import order_tools
 from core.schemas import StreamData
@@ -93,16 +94,21 @@ STEP_LIMIT_ERROR = "Could not complete within the step limit."
 MODEL_CALL_FAILED = "The model call failed"
 
 
-def resident_model(config: Any) -> str:
+def resident_model(config: Any, llm_interface: Any = None) -> str:
     """The one model the native loop uses for every round of every turn.
 
     Args:
         config: WitsV3Config.
+        llm_interface: The loop's interface; a provider (plan 2.4) names its own model.
 
     Returns:
+        The provider's model when ``llm_interface`` is one. Otherwise
         ``conversation.model`` if set, else ``ollama_settings.orchestrator_model`` if set,
         else ``ollama_settings.default_model``. The model router is never consulted.
     """
+    own = getattr(llm_interface, "session_model", None)
+    if isinstance(own, str) and own:  # Reason: a test double answers any attribute.
+        return own
     ollama = config.ollama_settings
     return (
         getattr(config.conversation, "model", None)
@@ -113,7 +119,7 @@ def resident_model(config: Any) -> str:
 
 def model_call_error(exc: Exception, model: str | None) -> str:
     """Event text for a failed model call; a missing model is named in plain words."""
-    if isinstance(exc, EmptyCappedReply):
+    if isinstance(exc, (EmptyCappedReply, PrivateDataRefused)):
         return str(exc)  # already a plain sentence for the owner
     text = str(exc)
     if "404" in text or "not found" in text.lower():
