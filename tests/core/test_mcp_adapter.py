@@ -14,7 +14,8 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from core.mcp_adapter import MCPAdapter, MCPServer, MCPTool, StdioMCPClient
+from core.mcp_adapter import MCPAdapter, MCPServer, MCPTool
+from core.mcp_sdk_client import SdkMCPClient
 from core.schemas import ToolCall
 
 # Setup logging
@@ -33,7 +34,7 @@ def mcp_server_config():
 @pytest.fixture
 def mock_mcp_client():
     """Fixture for a mock MCP client"""
-    client = AsyncMock(spec=StdioMCPClient)
+    client = AsyncMock(spec=SdkMCPClient)
     client.connect = AsyncMock(return_value=True)
     client.disconnect = AsyncMock()
     client.list_tools = AsyncMock(
@@ -59,7 +60,7 @@ def mcp_adapter():
 @pytest.mark.asyncio
 async def test_add_server(mcp_adapter, mcp_server_config, mock_mcp_client):
     """Test adding a server to the MCP adapter"""
-    with patch("core.mcp_adapter.StdioMCPClient", return_value=mock_mcp_client):
+    with patch("core.mcp_sdk_client.SdkMCPClient", return_value=mock_mcp_client):
         result = await mcp_adapter.add_server(mcp_server_config)
 
         assert result is True
@@ -73,7 +74,7 @@ async def test_add_server(mcp_adapter, mcp_server_config, mock_mcp_client):
 @pytest.mark.asyncio
 async def test_remove_server(mcp_adapter, mcp_server_config, mock_mcp_client):
     """Test removing a server from the MCP adapter"""
-    with patch("core.mcp_adapter.StdioMCPClient", return_value=mock_mcp_client):
+    with patch("core.mcp_sdk_client.SdkMCPClient", return_value=mock_mcp_client):
         await mcp_adapter.add_server(mcp_server_config)
         await mcp_adapter.remove_server(mcp_server_config.name)
 
@@ -85,7 +86,7 @@ async def test_remove_server(mcp_adapter, mcp_server_config, mock_mcp_client):
 @pytest.mark.asyncio
 async def test_list_available_tools(mcp_adapter, mcp_server_config, mock_mcp_client):
     """Test listing available tools from the MCP adapter"""
-    with patch("core.mcp_adapter.StdioMCPClient", return_value=mock_mcp_client):
+    with patch("core.mcp_sdk_client.SdkMCPClient", return_value=mock_mcp_client):
         await mcp_adapter.add_server(mcp_server_config)
         tools = await mcp_adapter.list_available_tools()
 
@@ -98,7 +99,7 @@ async def test_list_available_tools(mcp_adapter, mcp_server_config, mock_mcp_cli
 @pytest.mark.asyncio
 async def test_call_tool(mcp_adapter, mcp_server_config, mock_mcp_client):
     """Test calling a tool through the MCP adapter"""
-    with patch("core.mcp_adapter.StdioMCPClient", return_value=mock_mcp_client):
+    with patch("core.mcp_sdk_client.SdkMCPClient", return_value=mock_mcp_client):
         await mcp_adapter.add_server(mcp_server_config)
 
         tool_call = ToolCall(
@@ -130,7 +131,7 @@ async def test_call_nonexistent_tool(mcp_adapter):
 @pytest.mark.asyncio
 async def test_mcp_adapter_shutdown(mcp_adapter, mcp_server_config, mock_mcp_client):
     """Test shutting down the MCP adapter"""
-    with patch("core.mcp_adapter.StdioMCPClient", return_value=mock_mcp_client):
+    with patch("core.mcp_sdk_client.SdkMCPClient", return_value=mock_mcp_client):
         await mcp_adapter.add_server(mcp_server_config)
         await mcp_adapter.shutdown()
 
