@@ -16,7 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Install additional dependencies for Cursor integration
 RUN pip install --no-cache-dir \
-    websockets \
     aiohttp \
     python-dotenv
 

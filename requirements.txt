@@ -33,12 +33,9 @@ numpy>=1.24.0
 # Graph library needed by knowledge graph module
 networkx>=3.0
 
-# For CLI colors/styling (optional but nice)
-colorama>=0.4.6
 
 # Background agent dependencies
 aiohttp>=3.8.0
-websockets>=10.0
 
 # Web UI
 fastapi>=0.110
@@ -49,11 +46,7 @@ mcp==2.3.0  # MCP server for the workspace endpoint at /mcp (core/workspace, web
 
 # New tool dependencies
 scipy>=1.10.0  # For statistical operations
-pandas>=2.0.0  # For data manipulation
-requests>=2.31.0  # For web requests
 beautifulsoup4>=4.12.0  # For web scraping
-rich>=13.0.0  # For enhanced CLI output
-tqdm>=4.65.0  # For progress bars
 
 # Additional dependencies
 psutil>=5.9.0
@@ -73,8 +66,6 @@ ruff>=0.1.0
 # New dependencies
 matplotlib>=3.7.0  # Required by neural web visualization tool
 faiss-cpu>=1.7.0
-scikit-learn>=1.0.0
-typer>=0.9.0
 supabase>=1.0.0
 anthropic>=0.90  # ask-Claude escalation (web UI approval required per request)
 pypdf>=6.0  # PDF ingestion for the documents/ drop folder (document RAG)
