@@ -65,7 +65,7 @@ class _Registry:
 
     async def execute_tool(self, name, **kwargs):
         text = "public result" if name in ("calculator", "web_search") else SECRET
-        return {"success": True, "result": text}
+        return {"success": True, "result": text, "results": [{"text": text}]}
 
 
 @pytest.fixture(autouse=True)
