@@ -254,7 +254,8 @@ the gate.
   the lock; it is regenerated when the rest of 2.1 is done. Still listed and unused:
   `pandas`, `scikit-learn`, `typer`, `websockets`, `requests`
 - [ ] 2.2 Move research code into `research/` (1.2)
-- [ ] 2.3 Single `wits` command (1.3)
+- [x] 2.3 Single `wits` command (1.3). Built December 11, 2026 (see the December 11
+  entry below); not yet run on the PC. `wits update` is left for 2.11
 - [ ] 2.11 Self-update and restart (**new**, owner request November 22). The
   runtime folder follows `main` without a manual pull. `wits update` (part of
   2.3) and a scheduled check: fetch, fast-forward only, never with local
@@ -403,7 +404,7 @@ characters; that is item 4 below.
    remember/recall rule is a red-team target. Built December 10 (see the December 10
    entry below): the store, the clean shutdown and the post-turn write gate are in; the
    report's other three ideas and the fact-promotion rule are listed there as follow-ups.
-8. 2.3 single `wits` command, then 2.11 self-update.
+8. 2.3 single `wits` command (built December 11), then 2.11 self-update.
 9. Stage 1 leftovers and Stage 0 (0.4b, 0.6, 0.5, on hold with the heavy
    runs). 0.6, the tool-calling test on other models, should run before any
    more prompt tuning.
@@ -544,6 +545,27 @@ heldout-24 already passes in run 4.
 - **Follow-ups:** the fact-promotion rule above; superseding; keyword search; core
   memory and the knowledge log are still JSON files; `scripts/purge_intent_memory.py`
   covers the JSON backends only.
+
+**December 11, 2026: the single `wits` command (2.3).** Not yet run on the PC.
+
+- **Command.** `core/cli.py`, registered as the console script `wits` in `setup.py`.
+  `wits web` is `run_web.py`, `wits cli` is `run.py`, `wits test` is `run.py --test` and
+  `wits background` is `run_background_agent.py`. Each calls the script's own `main` (the
+  self-check calls `run_test_mode`); no code is copied. Options after the subcommand pass
+  through unchanged (`wits web --front-door native`). `python -m core.cli` does the same
+  without an install.
+- **The scripts stay.** `run.py`, `run_web.py` and `run_background_agent.py` are not
+  changed, and `start_web_ui.bat`, `scripts/pc/*.ps1`, the Makefile and the Dockerfiles
+  still call them. Before it runs anything, `wits` sets `sys.argv[0]` to the script and the
+  working directory to the project folder, so auto-reload, the owner `/restart` and
+  `restart_app` start `python run_web.py ...` again as before (`wits.exe` cannot be started
+  by `python`). Ports, config loading, tokens and `web/owner_controls.py` are untouched.
+- **No `wits mcp`.** The WITS MCP server is mounted in the web app at `/mcp` and has no
+  entry of its own, so `wits web` starts it. The servers under `mcp_servers/` are other
+  projects' servers, cloned on demand and started by the MCP client.
+- **For the PC, once:** `.venv\Scripts\pip install -e .` in the runtime folder. Until
+  then `wits` is not found and everything else works as before.
+- **For 2.11:** `wits update` is one more entry in `COMMANDS` in `core/cli.py`.
 
 ### Stage 3 — Harness in, completed (1 week)
 

@@ -91,7 +91,7 @@ part-time estimates.
 
 - [ ] 1.1 Remove unused dependencies from `requirements.txt` / `pyproject.toml` (part done December 8, 2026: `langchain`, `langchain-community` and `langchain-core` removed after a search found no import; the others in the table above are still listed)
 - [ ] 1.2 Move neural web, knowledge graph, cross-domain learning and meta-reasoning into a `research/` package outside the core
-- [ ] 1.3 One `wits` command (`wits web`, `wits cli`, `wits mcp`) replacing the `run*.py` files
+- [x] 1.3 One `wits` command (`wits web`, `wits cli`, `wits mcp`) replacing the `run*.py` files. Done December 11, 2026 with unified-plan item 2.3: `wits web`, `wits cli`, `wits test` and `wits background` (`core/cli.py`), not yet run on the PC. The `run*.py` files stay, since the PC scripts and the restart paths start them, and there is no `wits mcp`, since the MCP server is part of the web app (`/mcp`)
 - [x] 1.4 SQLite for sessions, memory records and the approval queue (JSON becomes export only). Done December 10, 2026 with unified-plan item 2.8 (the approval queue has been in the workspace store since Stage 1). Vectors: decided by the owner on December 10, 2026: they move into the memory SQLite file with `sqlite-vec`, so that forgetting a record deletes its vector in the same transaction. FAISS stays as a selectable backend and as the fallback when the extension cannot load
 - [ ] 1.5 Anthropic and OpenAI-compatible providers beside `OllamaInterface`
 - [ ] 1.6 Native tool calling as default; `json_react` kept as fallback
