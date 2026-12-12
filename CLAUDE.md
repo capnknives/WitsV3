@@ -49,8 +49,8 @@ pytest -m "not slow"                             # Skip slow-marked tests
 
 # Lint / format
 make lint                                        # ruff check agents core tools web --select E9,F63,F7,F82 (critical-only)
-ruff check agents core tools web tests           # Full lint, matches CI
-black --check agents core tools web tests        # Matches CI
+ruff check agents core tools web research tests  # Full lint, matches CI
+black --check agents core tools web research tests # Matches CI
 make format                                      # black + isort, writes changes
 ```
 
@@ -95,7 +95,7 @@ Agent hierarchy (`agents/`, all extend `BaseAgent`):
 Other core packages:
 
 - `core/` — `WitsV3Config` (`config.yaml`-backed), LLM interfaces (`llm_interface.py`, `enhanced_llm_interface.py` for reliability/fallback), memory backends (`sqlite`, the default, with `sqlite-vec` vectors / `faiss_cpu` / `faiss_gpu` / `basic` / `neural`), `schemas.py` (Pydantic models incl. `StreamData`), MCP adapters, `user_errors.py` for friendly LLM-outage messaging.
-- `tools/` — auto-discovered `BaseTool` implementations (~26 built-in): files, search, docs, MCP discovery, self-repair, neural-web helpers, etc. New tools must extend `BaseTool` and expose `get_llm_description()` / a schema for LLM tool-calling.
+- `tools/` — auto-discovered `BaseTool` implementations (~26 built-in): files, search, docs, MCP discovery, self-repair, etc. (the neural-web tools live in `research/tools/`) New tools must extend `BaseTool` and expose `get_llm_description()` / a schema for LLM tool-calling.
 - `web/` — FastAPI app with SSE streaming chat, static UI (no build step — edit `web/static/*` directly), settings/MCP pages.
 
 All agent/tool methods are async generators yielding `StreamData` (`stream_thinking`, `stream_action`, `stream_observation`, `stream_result`) so clients see progressive output. Memory is read/written through the memory manager (`store_memory()` / `search_memory()`) so context survives across turns.
