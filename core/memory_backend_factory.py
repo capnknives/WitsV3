@@ -67,7 +67,7 @@ def create_memory_backend(
 
         return FaissGPUMemoryBackend(config, llm_interface)
     if backend_name == "neural":
-        from core.neural_memory_backend import NeuralMemoryBackend
+        from research.neural_memory_backend import NeuralMemoryBackend
 
         return NeuralMemoryBackend(config, llm_interface)
     if backend_name in ("supabase", "supabase_neural"):

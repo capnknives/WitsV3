@@ -90,11 +90,13 @@ class WitsControlCenterAgent(OrchestratorRoutingMixin, WCCAIntentMixin, BaseAgen
         self.model_name = config.ollama_settings.control_center_model
 
         # Initialize enhanced capabilities if available
+        # Reason: the meta-reasoning engine lives in research/ and is only read behind
+        # routing.enable_meta_reasoning_intent (off by default), so it is built on first
+        # use there (wcca_intent_mixin._ensure_meta_reasoning), not at startup.
+        self.meta_reasoning = None
         try:
-            from core.concrete_meta_reasoning import WitsV3MetaReasoningEngine
             from core.tool_composition import IntelligentToolComposer
 
-            self.meta_reasoning = WitsV3MetaReasoningEngine(config)
             self.tool_composer = IntelligentToolComposer(config)
             self.has_enhanced_capabilities = True
             self.logger.info(
@@ -102,7 +104,6 @@ class WitsControlCenterAgent(OrchestratorRoutingMixin, WCCAIntentMixin, BaseAgen
             )
         except Exception as e:
             self.logger.warning(f"Enhanced capabilities not available: {e}")
-            self.meta_reasoning = None
             self.tool_composer = None
             self.has_enhanced_capabilities = False
 

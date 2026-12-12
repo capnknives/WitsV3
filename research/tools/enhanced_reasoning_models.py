@@ -8,7 +8,7 @@ from typing import Any
 
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface
-from core.neural_web_core import NeuralWeb
+from research.neural_web_core import NeuralWeb
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ def _resolve_neural_web(memory_manager) -> NeuralWeb | None:
     if memory_manager is None:
         return None
     try:
-        from core.neural_memory_backend import NeuralMemoryBackend
+        from research.neural_memory_backend import NeuralMemoryBackend
 
         backend = getattr(memory_manager, "backend", None)
         if isinstance(backend, NeuralMemoryBackend):

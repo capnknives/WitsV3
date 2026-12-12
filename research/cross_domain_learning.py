@@ -12,9 +12,10 @@ from datetime import datetime
 
 import networkx as nx
 
-from .config import WitsV3Config
+from core.config import WitsV3Config
+from core.llm_interface import LLMInterface, LLMMessage
+
 from .knowledge_graph import KnowledgeGraph
-from .llm_interface import LLMInterface, LLMMessage
 from .neural_web_core import NeuralWeb
 
 

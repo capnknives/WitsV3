@@ -14,11 +14,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from .config import WitsV3Config
+from core.config import WitsV3Config
+from core.llm_interface import BaseLLMInterface
+from core.schemas import StreamData
+
 from .knowledge_graph import KnowledgeGraph
-from .llm_interface import BaseLLMInterface
 from .neural_web_core import NeuralWeb
-from .schemas import StreamData
 
 logger = logging.getLogger(__name__)
 

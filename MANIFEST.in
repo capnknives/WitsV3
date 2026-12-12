@@ -31,3 +31,4 @@ global-exclude .vscode
 global-exclude *.egg-info
 global-exclude dist
 global-exclude build
+recursive-include research *.py

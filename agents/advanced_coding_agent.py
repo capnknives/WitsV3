@@ -9,7 +9,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agents.base_agent import BaseAgent
 from agents.coding_handlers import CodingHandlersMixin
@@ -19,8 +19,11 @@ from agents.turn_context import bind_turn_if_unbound
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface
 from core.memory_manager import MemoryManager
-from core.neural_web_core import NeuralWeb
 from core.schemas import ConversationHistory, StreamData
+
+if TYPE_CHECKING:
+    # Reason: research/ stays out of the core's import graph; this name is only a type hint.
+    from research.neural_web_core import NeuralWeb
 
 
 class AdvancedCodingAgent(CodingHandlersMixin, CodingScaffoldMixin, BaseAgent):
@@ -34,7 +37,7 @@ class AdvancedCodingAgent(CodingHandlersMixin, CodingScaffoldMixin, BaseAgent):
         config: WitsV3Config,
         llm_interface: BaseLLMInterface,
         memory_manager: MemoryManager | None = None,
-        neural_web: NeuralWeb | None = None,
+        neural_web: "NeuralWeb | None" = None,
         tool_registry: Any | None = None,
     ):
         super().__init__(agent_name, config, llm_interface, memory_manager)

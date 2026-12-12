@@ -1,4 +1,4 @@
-# core/neural_memory_backend.py
+# research/neural_memory_backend.py
 """
 Neural Web-powered memory backend for WitsV3
 Integrates graph-based knowledge representation with traditional memory management
@@ -23,9 +23,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import WitsV3Config
-from .llm_interface import BaseLLMInterface
-from .memory_manager import BaseMemoryBackend, MemorySegment
+from core.config import WitsV3Config
+from core.llm_interface import BaseLLMInterface
+from core.memory_manager import BaseMemoryBackend, MemorySegment
+
 from .neural_web_core import NeuralWeb
 
 logger = logging.getLogger(__name__)

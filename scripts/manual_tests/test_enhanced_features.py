@@ -10,7 +10,7 @@ docs/archive/adaptive_llm/); its smoke checks were removed here.
 import asyncio
 import logging
 from core.config import WitsV3Config
-from core.concrete_meta_reasoning import WitsV3MetaReasoningEngine
+from research.concrete_meta_reasoning import WitsV3MetaReasoningEngine
 from core.tool_composition import IntelligentToolComposer
 
 # Configure logging
