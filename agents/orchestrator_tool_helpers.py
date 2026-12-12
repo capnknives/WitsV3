@@ -22,6 +22,9 @@ from core.runtime_paths import exports_subpath, upgrade_runtime_path
 from core.schemas import ConversationHistory, StreamData
 
 _WRITTEN_PATH_RE = re.compile(r"Successfully (?:written|appended) to file: ([^\n]+)")
+# Reason: a first-person possessive marks a question about the owner's own things, so
+# the goal is not a public web lookup however the rest of it is worded.
+_OWN_THINGS_RE = re.compile(r"\b(?:my|mine|our|ours)\b")
 
 
 class OrchestratorToolHelpersMixin(
@@ -262,6 +265,10 @@ class OrchestratorToolHelpersMixin(
     def _goal_is_web_lookup(goal: str) -> bool:
         """True when GOAL asks for an online lookup / report (not user documents)."""
         lowered = goal.lower()
+        # Reason: "what is my boat called" is worded like a lookup but asks about the
+        # owner's own things, which live in their documents and memory, not on the web.
+        if _OWN_THINGS_RE.search(lowered):
+            return False
         signals = (
             "look up",
             "look it up",
