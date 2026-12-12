@@ -121,15 +121,28 @@ def relaunch_command() -> list[str]:
     return cmd
 
 
-def relaunch() -> None:
-    """Start the same entry script again as a new process (at most once)."""
+def clean_exit_available() -> bool:
+    """True while run_web.py is serving, so ``request_exit`` stops the app cleanly."""
+    return _exit_handler is not None
+
+
+def relaunch(force: bool = False) -> subprocess.Popen | None:
+    """Start the same entry script again as a new process (at most once).
+
+    Args:
+        force: Start it even if this process already relaunched once. Only the self-update
+            rollback uses it, after it has stopped the process from the first relaunch.
+
+    Returns:
+        The new process, or None when nothing was started.
+    """
     global _relaunched
-    if _relaunched:
-        return
+    if _relaunched and not force:
+        return None
     _relaunched = True
     cmd = relaunch_command()
     logger.warning("Owner-triggered restart: %s", " ".join(cmd))
-    subprocess.Popen(cmd, cwd=os.getcwd())
+    return subprocess.Popen(cmd, cwd=os.getcwd())
 
 
 def _cancel_watchdog() -> None:
@@ -156,10 +169,19 @@ def _watchdog_expired(action: str) -> None:
     _hard_exit(action)
 
 
-def _arm_watchdog(action: str) -> None:
+def extend_watchdog(seconds: float) -> None:
+    """Give the stopped process ``seconds`` more before the hard exit.
+
+    Reason: after a self-update restart the old process stays to health-check the new one
+    (web/self_update_check.py), which takes longer than the clean-stop limit.
+    """
+    _arm_watchdog("shutdown", seconds)
+
+
+def _arm_watchdog(action: str, seconds: float = CLEAN_EXIT_TIMEOUT_SECONDS) -> None:
     global _watchdog
     _cancel_watchdog()
-    _watchdog = threading.Timer(CLEAN_EXIT_TIMEOUT_SECONDS, _watchdog_expired, args=(action,))
+    _watchdog = threading.Timer(seconds, _watchdog_expired, args=(action,))
     # Reason: a daemon thread never keeps the process alive once the clean stop finishes.
     _watchdog.daemon = True
     _watchdog.start()

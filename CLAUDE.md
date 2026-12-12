@@ -37,6 +37,7 @@ wits web                                         # = run_web.py; options pass th
 wits cli                                         # = run.py
 wits test                                        # = run.py --test
 wits background                                  # = run_background_agent.py
+wits update                                      # fast-forward this folder to origin/main (--check only reports)
 python -m core.cli web                           # same, from the project folder, without the install
 
 # Tests
@@ -54,6 +55,8 @@ make format                                      # black + isort, writes changes
 ```
 
 `wits` calls the `main` of the `run*.py` scripts; it does not replace them (the PC's `.bat`/`.ps1` files and the restart paths still start the scripts). A new subcommand is one entry in `COMMANDS` in `core/cli.py`. There is no `wits mcp`: the MCP server is mounted in the web app at `/mcp`.
+
+`wits update` (`core/self_update.py`) is fetch, fast-forward only, then pip if `requirements.txt` changed; it refuses off `main`, on a non-fast-forward, and on local changes in files the update touches. The scheduled check (`web/self_update_check.py`, `self_update.enabled`, off by default) runs it only when idle, restarts through `web/owner_controls.py`, health-checks `/api/status` and returns to the recorded previous commit on failure. Tests never run git or pip: they replace `subprocess.run`.
 
 Markers available: `slow`, `integration`, `unit`, `requires_ollama`, `requires_supabase`. Many features genuinely need a running Ollama instance to exercise end-to-end — unit tests should mock it (`requires_ollama` marks the exception).
 

@@ -102,6 +102,14 @@ self_repair:
   log_scan_lines: 2000
   restart_after_fix: false  # keep off by default so a scheduled repair never surprises an active session
   test_timeout_seconds: 120
+# Self-update (roadmap 2.11): follow origin/main by fast-forward only, when idle. Off by
+# default. To turn it on, put this block (enabled: true) in config.local.yaml, not here.
+# `wits update` works without it.
+# self_update:
+#   enabled: false
+#   interval_minutes: 60          # minutes between checks
+#   health_timeout_seconds: 180   # the restarted app must answer /api/status in this time
+#   gpu_busy_percent: 20          # GPU use above this counts as busy; 0 skips the GPU check
 knowledge_log:
   # Cross-session aggregation of recurring errors (fed by self_repair's log
   # scan) and durable project facts. See core/knowledge_log.py.

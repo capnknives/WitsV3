@@ -5,7 +5,8 @@
 copied here: each subcommand calls the entry script's own ``main``. The scripts stay, and
 the PC's ``.bat`` and ``.ps1`` files keep calling them.
 
-A new subcommand (``wits update`` is item 2.11) is one more entry in ``COMMANDS``.
+``wits update`` (item 2.11) is the one subcommand with no script of its own: it runs
+``core/self_update.py``. A new subcommand is one more entry in ``COMMANDS``.
 
 Run as ``wits ...`` after ``pip install -e .``, or as ``python -m core.cli ...`` from the
 project folder.
@@ -47,6 +48,10 @@ async def _run_background(_args: list[str]) -> int | None:
     return await importlib.import_module("run_background_agent").main()
 
 
+async def _run_update(args: list[str]) -> int | None:
+    return await importlib.import_module("core.self_update").run_update_command(args)
+
+
 @dataclass(frozen=True)
 class Command:
     """One ``wits`` subcommand.
@@ -84,6 +89,12 @@ COMMANDS: dict[str, Command] = {
         "run_background_agent.py",
         "start the background agent (same as: python run_background_agent.py)",
         _run_background,
+    ),
+    "update": Command(
+        "core/self_update.py",
+        "fast-forward this folder to origin/main (--check only reports)",
+        _run_update,
+        own_help=True,
     ),
 }
 

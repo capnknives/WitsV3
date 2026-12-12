@@ -737,6 +737,25 @@ class SelfRepairSettings(BaseModel):
     )
 
 
+class SelfUpdateSettings(BaseModel):
+    """Scheduled self-update from origin/main (core/self_update.py, roadmap item 2.11).
+
+    Off by default; the owner turns it on in config.local.yaml. `wits update` works either way.
+    """
+
+    enabled: bool = Field(default=False, description="Run the scheduled update check")
+    interval_minutes: int = Field(default=60, ge=5, description="Minutes between checks")
+    health_timeout_seconds: float = Field(
+        default=180.0, gt=0, description="How long the restarted app has to answer /api/status"
+    )
+    gpu_busy_percent: int = Field(
+        default=20,
+        ge=0,
+        le=100,
+        description="GPU use (nvidia-smi) above this counts as busy; unreadable counts as busy; 0 skips the GPU check",
+    )
+
+
 class KnowledgeLogSettings(BaseModel):
     """Cross-session aggregation of recurring errors and durable project facts
     (data/knowledge_log.json) — separate from per-guest profiles and from
@@ -781,6 +800,7 @@ class WitsV3Config(BaseModel):
     routing: RoutingSettings = Field(default_factory=RoutingSettings)
     web_search: WebSearchSettings = Field(default_factory=WebSearchSettings)
     self_repair: SelfRepairSettings = Field(default_factory=SelfRepairSettings)
+    self_update: SelfUpdateSettings = Field(default_factory=SelfUpdateSettings)
     knowledge_log: KnowledgeLogSettings = Field(default_factory=KnowledgeLogSettings)
     orchestrator: OrchestratorSettings = Field(default_factory=OrchestratorSettings)
 

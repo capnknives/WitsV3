@@ -120,9 +120,13 @@ wits web                                     # same as run_web.py (options pass 
 wits cli                                     # same as run.py
 wits test                                    # same as run.py --test
 wits background                              # same as run_background_agent.py
+wits update --check                          # is a newer main waiting? changes nothing
+wits update                                  # fast-forward this folder to origin/main
 ```
 
 `wits` works from any folder while the venv is active (or as `.venv\Scripts\wits`); `python -m core.cli web` does the same from the project folder without the install. The `run*.py` scripts and `start_web_ui.bat` still work and are what a restart uses. There is no `wits mcp`: the WITS MCP server is part of the web app (`/mcp`), so `wits web` starts it.
+
+`wits update` runs `git fetch origin main` and `git merge --ff-only`, and `pip install -r requirements.txt` only if that file changed. It refuses when the folder is not on `main`, when the update is not a fast-forward, or when a file the update would change has local edits or is untracked. If the web app is running it is asked to restart cleanly (with auto-reload on, it restarts by itself). The same update can run on a schedule, when idle, with a health check and a return to the previous commit: off by default, turned on with `self_update.enabled: true` in `config.local.yaml` (see the commented block in `config.yaml`).
 
 Open `http://localhost:8000`, enter `WITSV3_WEB_TOKEN`, chat.
 

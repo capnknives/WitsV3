@@ -343,6 +343,16 @@ class ApplyCodeFixTool(BaseTool):
 
 def _relaunch(reason: str) -> None:
     logger.warning("Self-triggered restart: %s", reason or "no reason given")
+    # Reason: imported here so tools/ does not import web/ at load time.
+    from web import owner_controls
+
+    if owner_controls.clean_exit_available():
+        # Reason: the web app stops first (requests, FastAPI shutdown, memory store) and
+        # run_web.py starts the new process only after that, as the owner /restart does.
+        owner_controls.request_exit("restart")
+        return
+    # Reason: the terminal chat (run.py) has no clean-stop handler, and request_exit would
+    # fall back to a hard exit there. It keeps the old order: start the new one, then exit.
     script_path = sys.argv[0]
     cmd = [sys.executable, script_path]
     cmd += [a for a in sys.argv[1:] if a != "--restart"]
