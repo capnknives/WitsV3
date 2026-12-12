@@ -90,6 +90,11 @@ class ChatProvider(BaseLLMInterface):
             f"base_url={self.base_url!r}, private_safe={self.private_safe})"
         )
 
+    @property
+    def local_interface(self) -> BaseLLMInterface | None:
+        """The Ollama interface beside this provider; item 2.9 sends local-only turns to it."""
+        return self._embedder
+
     # --- for subclasses -------------------------------------------------------------
 
     def _auth_headers(self, key: str | None) -> dict[str, str]:

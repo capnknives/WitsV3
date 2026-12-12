@@ -46,6 +46,7 @@ from agents.tool_tiers import (
 )
 from agents.turn_context import bind_turn_if_unbound, guest_tool_context, turn_for
 from core.config import WitsV3Config
+from core.data_tiers import guard_chat, turn_classes
 from core.file_write_request import asks_to_save, unasked_write_reason, write_refusal
 from core.llm_interface import BaseLLMInterface, LLMMessage
 from core.long_writing_request import asks_for_long_text
@@ -232,6 +233,11 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
             base_tokens=base_tokens,
         )
         messages = build_messages(system_prompt, skill_catalog, window, user_input, turn_context)
+        # Reason: 2.9. The one place a model call leaves; a cloud provider never gets a
+        # message list with local-only content. Ollama's chat_fn comes back unchanged.
+        classes = turn_classes(window, turn_context, react_state["user_role"])
+        tiers, local_model = self.config.data_tiers, resident_model(self.config)
+        chat_fn = guard_chat(chat_fn, self.llm_interface, tiers, classes, local_model)
         conv = self.config.conversation
         guard = TurnGuard(conv.max_steps, conv.max_identical_calls, conv.max_schema_retries)
         approvals = ApprovalGate()
