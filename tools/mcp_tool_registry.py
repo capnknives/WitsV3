@@ -10,6 +10,7 @@ from typing import Any
 
 from core.enhanced_mcp_adapter import EnhancedMCPAdapter
 from core.mcp_adapter import MCPServer
+from core.mcp_sdk_client import server_from_entry
 from core.tool_registry import ToolRegistry
 from tools.mcp_tool import MCPTool
 
@@ -104,6 +105,7 @@ class MCPToolRegistry:
                 # Skip servers that don't have the required configurations
                 if not (
                     "command" in server_config
+                    or server_config.get("url")
                     or (
                         "type" in server_config
                         and server_config["type"] == "github"
@@ -138,8 +140,16 @@ class MCPToolRegistry:
                             self.logger.error(f"Working directory not found: {working_dir}")
                             continue
 
+                # Streamable HTTP server: a url (headers come from named env variables)
+                if server_config.get("url"):
+                    http_server = server_from_entry(server_name, server_config)
+                    if http_server and await self.mcp_adapter.add_server(http_server):
+                        self.logger.info(f"Connected to MCP server over HTTP: {server_name}")
+                    else:
+                        self.logger.warning(f"Failed to connect to MCP server: {server_name}")
+
                 # Handle GitHub repository configuration
-                if server_config.get("type") == "github" and "clone_url" in server_config:
+                elif server_config.get("type") == "github" and "clone_url" in server_config:
                     # Use install_tool method for GitHub repositories
                     success = await self.mcp_adapter.install_tool(server_config["clone_url"])
 

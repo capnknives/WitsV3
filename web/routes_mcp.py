@@ -99,26 +99,22 @@ def register_mcp_routes(app: FastAPI, system) -> None:
         """Connect one configured MCP server; returns (ok, tools_or_error)."""
         import asyncio
 
-        from core.mcp_adapter import MCPServer, startup_timeout_for_command
+        from core.mcp_adapter import DEFAULT_STARTUP_TIMEOUT, startup_timeout_for_command
+        from core.mcp_sdk_client import server_from_entry
 
-        if "command" not in entry:
-            return False, "server entry has no command"
+        server = server_from_entry(name, entry)
+        if server is None:
+            return False, "server entry has no command or url"
 
         adapter = _mcp_adapter(create=True)
         if name in adapter.clients:
             await adapter.remove_server(name)
             _unregister_mcp_tools_for_server(name)
 
-        command = entry["command"]
-        cmd_list = command.split() if isinstance(command, str) else list(command)
-        server = MCPServer(
-            name=name,
-            command=cmd_list,
-            args=entry.get("args"),
-            env=entry.get("env"),
-            working_directory=entry.get("working_directory"),
+        startup = (
+            DEFAULT_STARTUP_TIMEOUT if server.url else startup_timeout_for_command(server.command)
         )
-        connect_timeout = startup_timeout_for_command(cmd_list) + 15.0
+        connect_timeout = startup + 15.0
         try:
             ok = await asyncio.wait_for(adapter.add_server(server), timeout=connect_timeout)
         except asyncio.TimeoutError:
@@ -169,6 +165,7 @@ def register_mcp_routes(app: FastAPI, system) -> None:
                 {
                     "name": name,
                     "command": entry.get("command"),
+                    "url": entry.get("url"),
                     "working_directory": entry.get("working_directory"),
                     "connected": name in connected,
                     "tool_count": tools_by_server.get(name, 0),
