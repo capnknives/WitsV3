@@ -12,7 +12,7 @@ from enum import Enum
 from typing import Any
 from uuid import uuid4
 
-from .config import WitsV3Config
+from core.config import WitsV3Config
 
 logger = logging.getLogger(__name__)
 

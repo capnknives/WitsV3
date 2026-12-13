@@ -33,11 +33,11 @@ test-q:
 	$(PYTHON) -m pytest tests/ -q --no-cov
 
 lint:
-	$(PYTHON) -m ruff check agents core tools web --select E9,F63,F7,F82
+	$(PYTHON) -m ruff check agents core tools web research --select E9,F63,F7,F82
 
 format:
-	$(PYTHON) -m black agents core tools web tests
-	$(PYTHON) -m isort agents core tools web tests
+	$(PYTHON) -m black agents core tools web research tests
+	$(PYTHON) -m isort agents core tools web research tests
 
 clean:
 	$(PYTHON) -c "import pathlib, shutil; [shutil.rmtree(p, ignore_errors=True) for p in pathlib.Path('.').rglob('__pycache__')]"

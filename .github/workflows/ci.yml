@@ -73,7 +73,7 @@ jobs:
 
       # Full project lint matches pyproject.toml + local pre-commit (ruff E/F/W/I/UP/B, black).
       - name: Ruff
-        run: ruff check agents core tools web tests
+        run: ruff check agents core tools web research tests
 
       - name: Black
-        run: black --check agents core tools web tests
+        run: black --check agents core tools web research tests

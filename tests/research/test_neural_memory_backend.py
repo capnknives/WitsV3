@@ -11,12 +11,12 @@ import sys
 from datetime import datetime, timezone
 
 # Add the project root to the path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from core.config import WitsV3Config
 from core.llm_interface import OllamaInterface
 from core.memory_manager import MemorySegment, MemorySegmentContent
-from core.neural_memory_backend import NeuralMemoryBackend
+from research.neural_memory_backend import NeuralMemoryBackend
 
 # Set up logging
 logging.basicConfig(

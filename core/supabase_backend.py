@@ -6,7 +6,7 @@ Integrates with existing vector search and neural web capabilities
 import asyncio
 import logging
 from datetime import datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from supabase import Client, create_client
@@ -14,7 +14,10 @@ from supabase import Client, create_client
 from .config import WitsV3Config
 from .llm_interface import BaseLLMInterface
 from .memory_manager import BaseMemoryBackend, MemorySegment
-from .neural_web_core import NeuralWeb
+
+if TYPE_CHECKING:
+    # Reason: research/ stays out of the core's import graph; this name is only a type hint.
+    from research.neural_web_core import NeuralWeb
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +32,7 @@ class SupabaseMemoryBackend(BaseMemoryBackend):
         self,
         config: WitsV3Config,
         llm_interface: BaseLLMInterface,
-        neural_web: NeuralWeb | None = None,
+        neural_web: "NeuralWeb | None" = None,
     ):
         """Initialize Supabase backend.
 

@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.config import WitsV3Config
-from core.cross_domain_learning import CrossDomainLearning, DomainClassifier
-from core.neural_web_core import NeuralWeb
+from research.cross_domain_learning import CrossDomainLearning, DomainClassifier
+from research.neural_web_core import NeuralWeb
 
 
 @pytest.fixture

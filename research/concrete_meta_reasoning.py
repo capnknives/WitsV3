@@ -9,7 +9,8 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from .config import WitsV3Config
+from core.config import WitsV3Config
+
 from .meta_reasoning import (
     ExecutionMetrics,
     ExecutionPlan,

@@ -1,4 +1,4 @@
-# agents/neural_orchestrator_agent.py
+# research/neural_orchestrator_agent.py
 """
 Neural Web Enhanced Orchestrator Agent for WitsV3
 Integrates graph-based reasoning with traditional orchestration
@@ -9,12 +9,11 @@ from collections.abc import AsyncGenerator
 from datetime import datetime
 from typing import Any
 
-from core.cross_domain_learning import CrossDomainLearning
+from agents.llm_driven_orchestrator import LLMDrivenOrchestrator
 from core.memory_manager import MemorySegment, MemorySegmentContent
-from core.neural_web_core import NeuralWeb
 from core.schemas import StreamData
-
-from .llm_driven_orchestrator import LLMDrivenOrchestrator
+from research.cross_domain_learning import CrossDomainLearning
+from research.neural_web_core import NeuralWeb
 
 logger = logging.getLogger(__name__)
 

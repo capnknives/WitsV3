@@ -9,7 +9,7 @@ import json
 import re
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agents.base_agent import BaseAgent
 from agents.book_writing_handlers import BookWritingHandlersMixin
@@ -26,8 +26,11 @@ from agents.turn_context import bind_turn_if_unbound
 from core.config import WitsV3Config
 from core.llm_interface import BaseLLMInterface
 from core.memory_manager import MemoryManager
-from core.neural_web_core import NeuralWeb
 from core.schemas import ConversationHistory, StreamData
+
+if TYPE_CHECKING:
+    # Reason: research/ stays out of the core's import graph; this name is only a type hint.
+    from research.neural_web_core import NeuralWeb
 
 # Re-export models for backward compatibility
 __all__ = ["BookWritingAgent", "BookStructure", "Chapter"]
@@ -46,7 +49,7 @@ class BookWritingAgent(
         config: WitsV3Config,
         llm_interface: BaseLLMInterface,
         memory_manager: MemoryManager | None = None,
-        neural_web: NeuralWeb | None = None,
+        neural_web: "NeuralWeb | None" = None,
         tool_registry: Any | None = None,
     ):
         super().__init__(agent_name, config, llm_interface, memory_manager)

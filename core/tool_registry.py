@@ -68,6 +68,20 @@ class ToolRegistry:
             return False
         return True
 
+    def _research_tool_files(self) -> list[Path]:
+        """The research-only tool modules, listed only when the memory backend is neural."""
+        # Reason: these modules import the research/ package at load, so on a default
+        # start they are not even read; the flag that registers them is unchanged.
+        try:
+            from core.config import load_config
+
+            if load_config().memory_manager.backend != "neural":
+                return []
+        except Exception:
+            return []
+        research_tools_dir = Path(__file__).parent.parent / "research" / "tools"
+        return list(research_tools_dir.glob("neural_web*.py"))
+
     def unregister_tool(self, tool_name: str) -> bool:
         """
         Unregister a tool.
@@ -463,12 +477,14 @@ class ToolRegistry:
                 return
 
             # Import all Python files in the tools directory, in a fixed order.
-            for py_file in sorted(tools_dir.glob("*.py")):
+            py_files = [*tools_dir.glob("*.py"), *self._research_tool_files()]
+            for py_file in sorted(py_files, key=lambda f: f.name):
                 if py_file.name.startswith("__") or py_file.name == "file_tools.py":
                     continue
 
                 # Import the module
-                module_name = f"tools.{py_file.stem}"
+                package = "tools" if py_file.parent == tools_dir else "research.tools"
+                module_name = f"{package}.{py_file.stem}"
                 spec = importlib.util.spec_from_file_location(module_name, py_file)
                 if spec and spec.loader:
                     module = importlib.util.module_from_spec(spec)

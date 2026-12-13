@@ -6,16 +6,24 @@ import pkgutil
 
 import pytest
 
+import research.tools
 import tools
 from core.base_tool import BaseTool
 from core.tool_call_guard import normalise_schema
 
 
 def _built_in_tools() -> list[BaseTool]:
-    """Instantiate each concrete BaseTool under tools/ that needs no arguments."""
+    """Instantiate each concrete BaseTool under tools/ and research/tools/ that needs no arguments."""
     found = []
-    for info in pkgutil.walk_packages(tools.__path__, "tools."):
-        module = importlib.import_module(info.name)
+    # Reason: the neural-web tools moved to research/tools but can still be registered
+    # (memory_manager.backend: neural), so their schemas stay under this check.
+    modules = [
+        info.name
+        for package in (tools, research.tools)
+        for info in pkgutil.walk_packages(package.__path__, package.__name__ + ".")
+    ]
+    for name in modules:
+        module = importlib.import_module(name)
         for _, cls in inspect.getmembers(module, inspect.isclass):
             if cls.__module__ != module.__name__ or inspect.isabstract(cls):
                 continue

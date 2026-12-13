@@ -3,7 +3,7 @@
 from typing import Any
 
 from core.llm_interface import LLMMessage
-from tools.enhanced_reasoning_models import (
+from research.tools.enhanced_reasoning_models import (
     BaseReasoningPattern,
     ReasoningContext,
     ReasoningResult,
