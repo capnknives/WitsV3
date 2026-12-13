@@ -143,7 +143,7 @@ class NativeToolOrchestrator(BaseOrchestratorAgent):
         self.current_iteration = 0
         # Reason: one resident model, never the router, so no turn can ask for a model the
         # owner has not installed and the model stays loaded between rounds.
-        self._session_model = resident_model(self.config)
+        self._session_model = resident_model(self.config, self.llm_interface)
         turn = current_turn()
         if turn is not None:
             turn.path = "native"

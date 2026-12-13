@@ -93,16 +93,21 @@ STEP_LIMIT_ERROR = "Could not complete within the step limit."
 MODEL_CALL_FAILED = "The model call failed"
 
 
-def resident_model(config: Any) -> str:
+def resident_model(config: Any, llm_interface: Any = None) -> str:
     """The one model the native loop uses for every round of every turn.
 
     Args:
         config: WitsV3Config.
+        llm_interface: The loop's interface; a provider (plan 2.4) names its own model.
 
     Returns:
+        The provider's model when ``llm_interface`` is one. Otherwise
         ``conversation.model`` if set, else ``ollama_settings.orchestrator_model`` if set,
         else ``ollama_settings.default_model``. The model router is never consulted.
     """
+    own = getattr(llm_interface, "session_model", None)
+    if isinstance(own, str) and own:  # Reason: a test double answers any attribute.
+        return own
     ollama = config.ollama_settings
     return (
         getattr(config.conversation, "model", None)

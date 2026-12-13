@@ -375,6 +375,7 @@ class WitsV3System:
         if getattr(self.config.conversation, "front_door", "legacy") != "native":
             return None
         from agents.native_tool_orchestrator import NativeToolOrchestrator
+        from core.providers import session_llm
 
         if isinstance(self.orchestrator, NativeToolOrchestrator):
             return self.orchestrator
@@ -382,7 +383,8 @@ class WitsV3System:
             return NativeToolOrchestrator(
                 agent_name="NativeToolOrchestrator",
                 config=self.config,
-                llm_interface=self.llm_interface,
+                # Reason: 2.4. Ollama unless conversation.provider names a provider.
+                llm_interface=session_llm(self.config, self.llm_interface),
                 memory_manager=self.memory_manager,
                 tool_registry=self.tool_registry,
             )
@@ -395,11 +397,12 @@ class WitsV3System:
         mode = getattr(self.config.orchestrator, "tool_calling_mode", "json_react")
         if mode == "ollama_native":
             from agents.native_tool_orchestrator import NativeToolOrchestrator
+            from core.providers import session_llm
 
             return NativeToolOrchestrator(
                 agent_name="NativeToolOrchestrator",
                 config=self.config,
-                llm_interface=self.llm_interface,
+                llm_interface=session_llm(self.config, self.llm_interface),
                 memory_manager=self.memory_manager,
                 tool_registry=self.tool_registry,
             )
