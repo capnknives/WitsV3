@@ -247,13 +247,18 @@ the gate.
 
 **Foundations, independent of the above.**
 
-- [ ] 2.1 Remove unused dependencies (1.1). Part done December 8, 2026: `langchain`,
+- [x] 2.1 Remove unused dependencies (1.1). Rest built December 12, 2026 (PR #128): `pandas`,
+  `scikit-learn`, `typer`, `websockets`, `requests`, `rich`, `tqdm` and `colorama` are out of
+  `requirements.txt` after a search found no import, and 28 pins only they (or `langchain*`)
+  pulled in are out of `requirements.lock`. The lock still pins `PyJWT` twice and misses a
+  few packages; it is regenerated on the PC. Part done December 8, 2026: `langchain`,
   `langchain-community` and `langchain-core` are out of `requirements.txt` after a search
   of the repo found no import, and the eleven `langchain*`, `langgraph*` and `langsmith`
   pins are out of `requirements.lock`. Packages that only they pulled in may still be in
-  the lock; it is regenerated when the rest of 2.1 is done. Still listed and unused:
-  `pandas`, `scikit-learn`, `typer`, `websockets`, `requests`
-- [ ] 2.2 Move research code into `research/` (1.2)
+  the lock.
+- [x] 2.2 Move research code into `research/` (1.2). Built December 12, 2026 (PR #131):
+  neural web, knowledge graph, cross-domain learning, meta-reasoning and their tools are in
+  `research/`; the core never imports it at start, and the default tool list is unchanged.
 - [x] 2.3 Single `wits` command (1.3). Built December 11, 2026 (see the December 11
   entry below); not yet run on the PC. `wits update` is left for 2.11
 - [x] 2.11 Self-update and restart (**new**, owner request November 22). Built
@@ -267,8 +272,12 @@ the gate.
   the previous commit and restarts again. Idle only: never during a turn or a
   GPU job. Off by default; the owner turns it on in `config.local.yaml`.
   Briefed after 2.3
-- [ ] 2.4 Provider interface with OpenAI-compatible and Anthropic providers (1.5). The OpenAI-compatible provider also covers `llama-server` and the free cloud tiers; a provider is marked private-safe or not
-- [ ] 2.7 Official MCP SDK client (1.7)
+- [x] 2.4 Provider interface with OpenAI-compatible and Anthropic providers (1.5). The OpenAI-compatible provider also covers `llama-server` and the free cloud tiers; a provider is marked private-safe or not
+  Built December 12, 2026 (PR #130): `core/providers/`, httpx only, keys read from an
+  environment variable per request. Nothing changes until the owner names a provider in
+  `config.local.yaml`; embeddings stay on Ollama. Not run against a real server.
+- [x] 2.7 Official MCP SDK client (1.7). Built December 12, 2026 (PR #129): the SDK's
+  client over stdio, plus Streamable HTTP for servers given a `url`. `StdioMCPClient` is gone.
 - [x] 2.8 Sessions and memory records into SQLite (rest of 1.4). Memory writes follow the rules in the conversation core file: stated facts with their source, nothing from an untrusted page without the owner's say-so.
   Built December 10, 2026, not yet run on the PC. The owner chose `sqlite-vec`: a
   forgotten fact must take its vector with it in the same transaction. Memory records
@@ -277,7 +286,11 @@ the gate.
   the extension cannot load, WITS says so in the log and runs on FAISS for that run. The
   old JSON memory and session files are imported once and left in place. The December 10
   entry below has the detail and what is left.
-- [ ] 2.9 Data tiers (1.9)
+- [x] 2.9 Data tiers (1.9). Built December 12, 2026 (PR #132, after #130): a model call
+  to a provider that is not private-safe never carries local-only content (every tool
+  result outside a short shareable list, recalled memory, documents, guest turns and, by
+  default, earlier messages). Such a call goes whole to the local model, or the turn ends
+  in `refuse` mode. Nothing is stripped.
 - [ ] 2.10 Stage gate review
 
 **Gate:** the red-team targets in [`red-team-2026-11.md`](red-team-2026-11.md)
