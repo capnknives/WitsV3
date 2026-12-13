@@ -248,3 +248,12 @@ providers: {}
 #     type: anthropic
 #     model: claude-opus-5-5
 #     api_key_env: ANTHROPIC_API_KEY
+
+# Data tiers (plan 2.9). Only matters when conversation.provider names a provider that is
+# not private_safe. Tool results (except the clock, arithmetic, skills, tool lists and web
+# search), recalled memory, the document list and guest turns are local-only and never go
+# to it; that model call goes to the local Ollama model instead.
+data_tiers:
+  on_private_data: local    # local (answer on the local model) or refuse (end the turn)
+  local_only_tools: []      # more tool names whose results must stay local, e.g. [web_search]
+  local_only_classes: [history]  # earlier messages; [] lets a cloud model see them

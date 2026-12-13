@@ -8,6 +8,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, Field
 
+from .data_tiers import DataTierSettings
 from .provider_settings import ProviderSettings
 
 try:
@@ -812,6 +813,8 @@ class WitsV3Config(BaseModel):
     orchestrator: OrchestratorSettings = Field(default_factory=OrchestratorSettings)
     # Named chat providers beside Ollama (plan 2.4); empty means Ollama only.
     providers: dict[str, ProviderSettings] = Field(default_factory=dict)
+    # What may go to a provider that is not private-safe (plan 2.9, core/data_tiers.py).
+    data_tiers: DataTierSettings = Field(default_factory=DataTierSettings)
 
     class Config:
         validate_assignment = True
